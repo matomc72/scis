@@ -19,13 +19,13 @@ This repository is the code; when the two disagree, ask the owner.
 | Colors | PROD navy, TRAINING purple, TEST dark green, DEVT dark gray, EXPR dark teal. Titles yellow, labels white, input reverse video, errors white on red with a beep, warnings black on yellow, flags blinking red. Unknown environments fall back to DEVT, never PROD. |
 | SSH | Only registered terminal keys get in; each key is one terminal ID (`B100-REG01`). No passwords, forwarding, agent or SFTP at the SSH layer. Unknown keys are refused and their fingerprint logged. Needs a PTY. |
 | Logon | USERNAME, PASSWORD, LOGON DOMAIN drop-down (HOMEOFFICE, HUB, BRANCH, MOBILE, LOCAL; defaults to the terminal's domain). LOCAL adds a SUB-SYSTEM drop-down (TRAINING, FLDTEST, LEGACY, DRMGMTSYS, DEVLPMENT, SYSPRGM). The 5th bad password locks the account (`L03LO`). TRAINING logons turn purple. 10 minutes idle signs off. |
-| Main menu | The 2018 twelve departments with their numbers kept, grouped like the reference screen. The job code decides which appear. |
+| Main menu | The 2018 twelve departments, grouped like the reference screen. The job code decides which appear, and the ones shown are numbered 1, 2, 3... with no gaps. |
 | Customers | Create consumer (`C-01-#########`) or business (`B-01-#########-00-0000`) accounts with random numbers; search by account, phone, `LAST,FIRST` or business; view, change and save; 2018 flags shown (alarm flags blink). |
 | Work orders | Check in on a GLPI ticket (blank = SCIS opens one). Statuses CI DG WA WP IR QC RP PU CX with allowed moves only. CI to DG needs the Service Authorization (SA) and WA to IR the Estimate Change (EC), recorded as SIGNED - PAPER. F8 shows the GLPI tasks and the labor charge to the exact minute. Labor over the estimate blocks QC/RP until approval. Every move is logged (F9). |
 | Transactions | Merchandise sale (`TC-#########`): item numbers from the 2018 matrix, scanner-friendly (item number + Enter), repeat scans add quantity, "enter price/description" items, service items refused (they belong on a job invoice), F8 change line, F9 void line. A price change is a price override (`PO`) and needs a PO endorsement or a 2-key turn (`M05K2`) from someone who has one. |
 | Job invoices | Checkout/pickup (`I-#########`): needs status RP, a solved GLPI ticket and the Release and Receipt (RR). The labor line comes from GLPI; parts can be added. The work order moves to PU in the same database transaction as the invoice. |
 | Tender | Cash (change, simulated drawer), check, card through the simulated reader (approve, insufficient funds, expired, partial, cancel, timeout, offline; AUTO mode in System Settings: amounts ending .01 decline, .02 time out). PROD takes no simulated cards. |
-| Paper | Transaction Receipt and Job Invoice on 8.5x11 as PDF, laid out after the 2018 samples, navy header. Job invoices add a WORK LOG page listing every timed task, the exact minutes and the math. Simulated payments are stamped `*** SIMULATED - NOT A REAL PAYMENT ***`. Reprint from VIEW PAST ORDER (F6). |
+| Paper | Transaction Receipt and Job Invoice on 8.5x11 as PDF, laid out after the 2018 samples, navy header, with a "Branch Manager: First Last" line (Service Center Manager at service centers). The manager is the General Manager (job 30-01-01) whose home is that location, unless `scis location manager` sets a name. Job invoices add a WORK LOG page listing every timed task, the exact minutes and the math. Simulated payments are stamped `*** SIMULATED - NOT A REAL PAYMENT ***`. Reprint from VIEW PAST ORDER (F6). |
 | Audit | Logons, failures, lockouts, saves, status moves, overrides, card results and reprints go to `audit_log`. |
 
 ### Stubbed or not built yet
@@ -87,7 +87,8 @@ Settings (environment variables):
 | `SCIS_SPOOL` | `spool` | where receipt PDFs go |
 | `SCIS_COMPANY` | `STRATFORD TECHNOLOGY` | line 1 company name |
 
-Admin commands: `scis user passwd NAME`, `scis user unlock NAME`.
+Admin commands: `scis user passwd NAME`, `scis user unlock NAME`,
+`scis location manager B100 "FIRST LAST"` (blank name = use the General Manager).
 
 ## Testing
 

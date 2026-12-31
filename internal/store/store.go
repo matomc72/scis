@@ -135,6 +135,30 @@ func (s *Store) Location(ctx context.Context, code string) (Location, error) {
 	return l, err
 }
 
+// ManagerName is who prints as the location's manager: the location's own
+// manager field if someone set it, otherwise the active General Manager
+// (job 30-01-01) whose home is that location. Empty if there is none.
+func (s *Store) ManagerName(ctx context.Context, l Location) (string, error) {
+	if l.Manager != "" {
+		return l.Manager, nil
+	}
+	var name string
+	err := s.DB.QueryRow(ctx, `SELECT full_name FROM users WHERE home_location=$1 AND job_code='30-01-01' AND active
+		ORDER BY created_at LIMIT 1`, l.Code).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return name, err
+}
+
+func (s *Store) SetLocationManager(ctx context.Context, code, name string) error {
+	tag, err := s.DB.Exec(ctx, `UPDATE locations SET manager=$2 WHERE code=$1`, strings.ToUpper(code), strings.ToUpper(name))
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
+}
+
 // ---------------------------------------------------------------- terminals
 
 type Terminal struct {

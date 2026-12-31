@@ -20,6 +20,7 @@ type Doc struct {
 	Customer  *store.Customer // nil = walk-in
 	Sale      store.Sale
 	Associate string // full name of who rang it up
+	Manager   string // location manager's full name (store.ManagerName)
 	// Job invoices only:
 	WorkOrder *store.WorkOrder
 	Ticket    *glpi.Ticket
@@ -81,10 +82,13 @@ func header(pdf *fpdf.Fpdf, d Doc) {
 	pdf.SetTextColor(0, 0, 0)
 	pdf.SetFont("Helvetica", "", 9)
 	branch := strings.TrimPrefix(strings.TrimPrefix(l.Code, "B"), "S")
-	line := fmt.Sprintf("%s: %s - Phone: %s", kindWord(l.Kind), branch, phone(l.Phone))
-	if l.Manager != "" {
-		line += " - Manager: " + l.Manager
+	// 2018 sample: "Branch Manager: Garrison Harris" under the company name.
+	mgr := titleCase(d.Manager)
+	if mgr == "" {
+		mgr = "Not Assigned"
 	}
+	pdf.CellFormat(0, 12, fmt.Sprintf("%s Manager: %s", kindWord(l.Kind), mgr), "", 1, "L", false, 0, "")
+	line := fmt.Sprintf("%s: %s - Phone: %s", kindWord(l.Kind), branch, phone(l.Phone))
 	pdf.CellFormat(0, 12, line, "", 1, "L", false, 0, "")
 	addr := strings.TrimSpace(fmt.Sprintf("%s, %s, %s %s", l.Address1, l.City, l.State, l.Zip))
 	pdf.CellFormat(0, 12, strings.TrimLeft(addr, ", "), "", 1, "L", false, 0, "")
@@ -287,7 +291,8 @@ func thanks(pdf *fpdf.Fpdf, d Doc) {
 func titleCase(s string) string {
 	words := strings.Fields(strings.ToLower(s))
 	for i, w := range words {
-		words[i] = strings.ToUpper(w[:1]) + w[1:]
+		r := []rune(w)
+		words[i] = strings.ToUpper(string(r[0])) + string(r[1:])
 	}
 	return strings.Join(words, " ")
 }

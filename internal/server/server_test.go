@@ -171,6 +171,9 @@ func TestProdIsNavyAndRefusesTheSimulator(t *testing.T) {
 	if c := tm.scr.Cell(10, 40); c.BG != 17 {
 		t.Fatalf("PROD background should be navy 17, got %d", c.BG)
 	}
+	// General Manager sees 5 departments numbered 1-5 with no gaps
+	tm.expect("3  WAREHOUSE FUNCTIONS")
+	tm.expect("5  ACCOUNTING DEPARTMENT")
 	tm.shot("00-prod-main-menu")
 	tm.send("1"+cr, "1"+cr, "760243"+cr, f12, "2", cr, cr)
 	tm.expect("P01E")
@@ -192,7 +195,8 @@ func TestEndToEnd(t *testing.T) {
 	tm.shot("01-logon-domain-dropdown")
 	tm.send(cr)
 	tm.expect("MAIN MENU")
-	tm.expect("SALES DEPARTMENT")
+	tm.expect("1  SALES DEPARTMENT")
+	tm.expect("2  FRONT OFFICE")
 	if strings.Contains(scr.Dump(), "ACCOUNTING") {
 		t.Fatal("front office job code should not see ACCOUNTING")
 	}

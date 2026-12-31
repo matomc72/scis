@@ -55,6 +55,9 @@ func usage() {
   user unlock USERNAME          clear an L03LO lockout
   terminal add ID -location B999 [-domain BRANCH] -key "ssh-ed25519 AAAA..."
                                 register a device's SSH public key as a terminal
+  location manager CODE "FIRST LAST"
+                                name printed as the location's manager on receipts
+                                (blank = the General Manager whose home is CODE)
 `)
 	os.Exit(2)
 }
@@ -78,6 +81,8 @@ func main() {
 		err = userCmd(ctx, os.Args[2:])
 	case "terminal":
 		err = terminalCmd(ctx, os.Args[2:])
+	case "location":
+		err = locationCmd(ctx, os.Args[2:])
 	default:
 		usage()
 	}
@@ -341,5 +346,26 @@ func terminalCmd(ctx context.Context, args []string) error {
 	}
 	st.Audit(ctx, "", "", "TERM-ADD", id+" "+t.Fingerprint)
 	fmt.Printf("terminal %s at %s registered %s\n", id, t.Location, t.Fingerprint)
+	return nil
+}
+
+func locationCmd(ctx context.Context, args []string) error {
+	if len(args) < 2 || args[0] != "manager" {
+		usage()
+	}
+	name := ""
+	if len(args) > 2 {
+		name = args[2]
+	}
+	st, err := openStore(ctx)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	if err := st.SetLocationManager(ctx, args[1], name); err != nil {
+		return err
+	}
+	st.Audit(ctx, "", "", "LOC-MGR", strings.ToUpper(args[1]+" "+name))
+	fmt.Println("manager set for", strings.ToUpper(args[1]))
 	return nil
 }

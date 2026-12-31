@@ -461,6 +461,11 @@ func (s *Session) finishSale(sale *store.Sale, c *store.Customer, job *jobCtx) e
 // spool folder; the terminal's printer name is recorded for later.
 func (s *Session) printDoc(sale store.Sale, c *store.Customer, job *jobCtx) (string, error) {
 	d := receipt.Doc{Company: s.cfg.Company, Location: s.loc, Customer: c, Sale: sale, Associate: s.user.FullName}
+	if mgr, err := s.cfg.Store.ManagerName(s.ctx, s.loc); err == nil {
+		d.Manager = mgr
+	} else {
+		s.cfg.Log.Printf("manager name: %v", err)
+	}
 	if job != nil {
 		d.WorkOrder, d.Ticket, d.LaborRate = &job.wo, &job.ticket, job.rate
 	}

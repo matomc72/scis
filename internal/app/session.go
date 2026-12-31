@@ -210,8 +210,9 @@ func (s *Session) logon() (bool, error) {
 	}
 }
 
-// Main menu: the 2018 twelve departments, numbers kept, grouped in the
-// Churchill Steel style. Options the job code doesn't open are hidden.
+// Main menu: the 2018 twelve departments, grouped in the Churchill Steel
+// style. Options the job code doesn't open are hidden and the rest are
+// numbered 1, 2, 3... in the order shown (see allowedMenu).
 var mainMenu = []term.MenuItem{
 	{Text: "STORE OPERATIONS"},
 	{Num: 1, Text: "SALES DEPARTMENT", Code: "SALES"},
@@ -248,6 +249,15 @@ func (s *Session) allowedMenu(items []term.MenuItem) []term.MenuItem {
 		}
 		if s.user.Has(it.Code) {
 			out = append(out, it)
+		}
+	}
+	// Number what's left 1, 2, 3... in the order shown (owner, 2026-12-31),
+	// so nobody sees gaps for menus they can't open.
+	n := 0
+	for i := range out {
+		if out[i].Code != "" {
+			n++
+			out[i].Num = n
 		}
 	}
 	return out
