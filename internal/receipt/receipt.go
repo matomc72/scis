@@ -15,12 +15,15 @@ import (
 )
 
 type Doc struct {
-	Company   string // STRATFORD TECHNOLOGY
-	Location  store.Location
-	Customer  *store.Customer // nil = walk-in
-	Sale      store.Sale
-	Associate string // full name of who rang it up
-	Manager   string // location manager's full name (store.ManagerName)
+	Company  string // STRATFORD TECHNOLOGY
+	Location store.Location
+	Customer *store.Customer // nil = walk-in
+	Sale     store.Sale
+	// Operator is the operator number of who rang it up. Receipts never
+	// print the associate's name or logon ID, to protect the associate
+	// (owner, 2026-12-31).
+	Operator int
+	Manager  string // location manager's full name (store.ManagerName)
 	// Job invoices only:
 	WorkOrder *store.WorkOrder
 	Ticket    *glpi.Ticket
@@ -112,14 +115,14 @@ func header(pdf *fpdf.Fpdf, d Doc) {
 	pdf.CellFormat(260, 13, acct, "", 0, "L", false, 0, "")
 	pdf.CellFormat(0, 13, d.Sale.DocNo, "", 1, "R", false, 0, "")
 	pdf.CellFormat(260, 13, name, "", 0, "L", false, 0, "")
-	pdf.CellFormat(0, 13, "ASSOCIATE: "+strings.ToUpper(d.Associate), "", 1, "R", false, 0, "")
+	pdf.CellFormat(0, 13, fmt.Sprintf("OPERATOR: %04d", d.Operator), "", 1, "R", false, 0, "")
 	t := d.Sale.CreatedAt.Local()
 	if t.IsZero() {
 		t = time.Now()
 	}
-	// 2018 transaction line: date | time | location | terminal | associate
-	pdf.CellFormat(0, 13, fmt.Sprintf("%s | %s | %s | %s | %s", t.Format("01/02/2006"), t.Format("15:04"),
-		d.Sale.Location, d.Sale.Terminal, d.Sale.User), "", 1, "L", false, 0, "")
+	// 2018 transaction line: date | time | location | terminal | operator
+	pdf.CellFormat(0, 13, fmt.Sprintf("%s | %s | %s | %s | %04d", t.Format("01/02/2006"), t.Format("15:04"),
+		d.Sale.Location, d.Sale.Terminal, d.Operator), "", 1, "L", false, 0, "")
 	if d.WorkOrder != nil {
 		w := d.WorkOrder
 		pdf.CellFormat(0, 13, fmt.Sprintf("WORK ORDER %s | GLPI TICKET %d", w.No, w.GLPITicket), "", 1, "L", false, 0, "")

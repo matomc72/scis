@@ -460,7 +460,13 @@ func (s *Session) finishSale(sale *store.Sale, c *store.Customer, job *jobCtx) e
 // printDoc writes the 8.5x11 PDF. Until printers are wired it goes to the
 // spool folder; the terminal's printer name is recorded for later.
 func (s *Session) printDoc(sale store.Sale, c *store.Customer, job *jobCtx) (string, error) {
-	d := receipt.Doc{Company: s.cfg.Company, Location: s.loc, Customer: c, Sale: sale, Associate: s.user.FullName}
+	d := receipt.Doc{Company: s.cfg.Company, Location: s.loc, Customer: c, Sale: sale}
+	// the operator who rang it up, even when someone else reprints it
+	if rang, err := s.cfg.Store.User(s.ctx, sale.User); err == nil {
+		d.Operator = rang.OperatorNo
+	} else {
+		s.cfg.Log.Printf("operator for %s: %v", sale.DocNo, err)
+	}
 	if mgr, err := s.cfg.Store.ManagerName(s.ctx, s.loc); err == nil {
 		d.Manager = mgr
 	} else {
