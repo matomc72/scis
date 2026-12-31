@@ -299,13 +299,15 @@ func TestEndToEnd(t *testing.T) {
 	// account and needs a supervisor override (SO) from someone else
 	tm.send("1"+cr, "1"+cr)
 	tm.expect("NEW ORDER - FIND CUSTOMER")
-	tm.expect("42 CONSUMER, 52 BUSINESS")
+	if strings.Contains(tm.scr.Dump(), "42") {
+		t.Fatal("the find-customer screen must not hint at the generic accounts")
+	}
 	tm.shot("09a-new-order-find-customer")
 	tm.send("42" + cr)
-	tm.expect("GENERIC ACCOUNT 42")
+	tm.expect("SUPERVISOR OVERRIDE NEEDED")
 	tm.send("mgr"+cr, pw+cr)
 	tm.expect("CREATE NEW ORDER")
-	tm.expect("42  CUSTOMER, STRATFORD  (GENERIC - SO mgr)")
+	tm.expect("CUSTOMER: STRATFORD CUSTOMER  (SO mgr)")
 	tm.send("760243"+cr, "755760"+cr, "755760"+cr)
 	tm.expect("USB-C 6FT")
 	tm.send("22" + cr) // a service item can't go on a transaction

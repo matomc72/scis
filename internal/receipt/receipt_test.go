@@ -118,3 +118,18 @@ func TestASCIIFold(t *testing.T) {
 		t.Errorf("fold: %q", got)
 	}
 }
+
+func TestGenericAccountNotOnPaper(t *testing.T) {
+	d := sample()
+	d.Customer = &store.Customer{Account: store.GenericConsumer, Kind: "C", FirstName: "STRATFORD", LastName: "CUSTOMER"}
+	d.Sale.OverrideBy = "MGR"
+	text := strings.Join(Text(d)[0].Lines, "\n")
+	if !strings.Contains(text, "STRATFORD CUSTOMER") {
+		t.Error("receipt should name STRATFORD CUSTOMER")
+	}
+	for _, bad := range []string{"\n42 ", "GENERIC", "OVERRIDE", "MGR"} {
+		if strings.Contains(text, bad) {
+			t.Errorf("receipt gives away the generic account (%q):\n%s", bad, text)
+		}
+	}
+}

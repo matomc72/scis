@@ -142,10 +142,9 @@ func (s *Session) pickCustomerOpts(title string, generic bool) (*store.Customer,
 		u.S.Put(9, 6, "PHONE NUMBER       4405551234", t.Label)
 		u.S.Put(10, 6, "LAST NAME          SMITH  OR  SMITH,JOHN", t.Label)
 		u.S.Put(11, 6, "BUSINESS NAME      ACME", t.Label)
+		// The generic accounts are known only to supervisors and managers
+		// (owner, 2026-12-31): no hint on any screen.
 		u.S.Put(13, 3, "EVERY SALE AND WORK ORDER NEEDS AN ACCOUNT. NO WALK-INS.", t.Label)
-		if generic {
-			u.S.Put(14, 3, "REFUSES TO GIVE DETAILS: 42 CONSUMER, 52 BUSINESS (SUPERVISOR OVERRIDE)", t.Label)
-		}
 		q, k, err := u.Prompt("SEARCH:", 40, term.KindUpper)
 		if err != nil {
 			return nil, err
@@ -158,7 +157,7 @@ func (s *Session) pickCustomerOpts(title string, generic bool) (*store.Customer,
 		}
 		if store.IsGenericAccount(q) {
 			if !generic {
-				u.Message("C05E", "GENERIC ACCOUNTS ARE FOR CREATE NEW ORDER ONLY")
+				u.Message("C01W", "NO ACCOUNTS MATCH. F4 CREATES ONE") // same as a real miss
 				continue
 			}
 			c, err := s.cfg.Store.Customer(s.ctx, q)

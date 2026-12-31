@@ -126,6 +126,9 @@ func Text(d Doc) []Page {
 	if d.Customer != nil {
 		acct, name = d.Customer.Account, strings.ToUpper(d.Customer.ReceiptName())
 	}
+	if d.Customer != nil && d.Customer.IsGeneric() {
+		acct = ""
+	}
 	lines := letterhead(d.Company, d.Location, d.Manager, title)
 	lines = append(lines,
 		lr(acct, s.DocNo),
@@ -133,9 +136,8 @@ func Text(d Doc) []Page {
 		// 2018 transaction line: date | time | location | terminal | operator
 		fmt.Sprintf("%s | %s | %s | %s | %04d", t.Format("01/02/2006"), t.Format("15:04"), s.Location, s.Terminal, d.Operator),
 	)
-	if s.OverrideBy != "" {
-		lines = append(lines, "GENERIC ACCOUNT - SUPERVISOR OVERRIDE ON FILE")
-	}
+	// generic accounts: no account number and no override note on the
+	// customer's paper; the approver is kept on the sale record
 	if d.WorkOrder != nil {
 		w := d.WorkOrder
 		lines = append(lines,

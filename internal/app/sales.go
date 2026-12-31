@@ -36,8 +36,8 @@ func (s *Session) drawSale(sale *store.Sale, c *store.Customer, title string) {
 	cust := "NO ACCOUNT"
 	if c != nil {
 		cust = c.Account + "  " + c.DisplayName()
-		if c.IsGeneric() {
-			cust += "  (GENERIC - SO " + strings.ToLower(sale.OverrideBy) + ")"
+		if c.IsGeneric() { // no account number on screen
+			cust = strings.ToUpper(c.ReceiptName()) + "  (SO " + strings.ToLower(sale.OverrideBy) + ")"
 		}
 	}
 	u.S.Put(4, 1, "CUSTOMER: ", th.Label)
@@ -102,13 +102,13 @@ func (s *Session) saleCustomer() (*store.Customer, string, error) {
 		if !c.IsGeneric() {
 			return c, "", nil
 		}
-		appr, err := s.keyTurn("SO", "GENERIC ACCOUNT "+c.Account+" (SUPERVISOR OVERRIDE)")
+		appr, err := s.keyTurn("SO", "SUPERVISOR OVERRIDE NEEDED")
 		if err != nil {
 			return nil, "", err
 		}
 		if appr != "" {
 			s.audit("SO-GENERIC", c.Account+" approved by "+appr)
-			s.ui.Message("MD04I", "SUPERVISOR OVERRIDE BY "+strings.ToLower(appr)+". TAKE EXTRA CARE WITH RETURNS")
+			s.ui.Message("MD04I", "SUPERVISOR OVERRIDE BY "+strings.ToLower(appr))
 			return c, appr, nil
 		}
 	}
@@ -117,7 +117,7 @@ func (s *Session) saleCustomer() (*store.Customer, string, error) {
 func (s *Session) newSale(kind string, c *store.Customer, job *jobCtx) error {
 	if c != nil && c.IsGeneric() {
 		// generic accounts only through CREATE NEW ORDER, with an SO
-		s.ui.Message("C05E", "GENERIC ACCOUNTS ARE FOR CREATE NEW ORDER ONLY")
+		s.ui.Message("C01W", "NO ACCOUNTS MATCH. F4 CREATES ONE")
 		return nil
 	}
 	return s.newSaleBy(kind, c, job, "")
