@@ -12,7 +12,8 @@ import (
 // invoice (I-#########, device work or business services).
 type Sale struct {
 	DocNo, DocKind                      string
-	Account                             string // may be empty for walk-in merchandise
+	Account                             string // always set: no walk-ins
+	OverrideBy                          string // supervisor who allowed a generic account
 	Location, Terminal, User            string
 	WONo                                string
 	SubtotalCents, TaxCents, TotalCents int64
@@ -103,11 +104,17 @@ func (s *Store) saveSaleOnce(ctx context.Context, sale *Sale) error {
 		return err
 	}
 	defer tx.Rollback(ctx)
+	if sale.Account == "" {
+		return errors.New("a sale needs a customer account")
+	}
+	if IsGenericAccount(sale.Account) && sale.OverrideBy == "" {
+		return errors.New("a generic account needs a supervisor override")
+	}
 	err = tx.QueryRow(ctx, `INSERT INTO sales (doc_no, doc_kind, account, location, terminal, username, wo_no,
-		subtotal_cents, tax_cents, total_cents, tax_rate_bp, simulated, env)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING created_at`,
-		sale.DocNo, sale.DocKind, nullable(sale.Account), sale.Location, sale.Terminal, sale.User, nullable(sale.WONo),
-		sale.SubtotalCents, sale.TaxCents, sale.TotalCents, sale.TaxRateBP, sale.Simulated, sale.Env).Scan(&sale.CreatedAt)
+		subtotal_cents, tax_cents, total_cents, tax_rate_bp, simulated, env, override_by)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING created_at`,
+		sale.DocNo, sale.DocKind, sale.Account, sale.Location, sale.Terminal, sale.User, nullable(sale.WONo),
+		sale.SubtotalCents, sale.TaxCents, sale.TotalCents, sale.TaxRateBP, sale.Simulated, sale.Env, sale.OverrideBy).Scan(&sale.CreatedAt)
 	if err != nil {
 		return err
 	}
@@ -147,9 +154,9 @@ func (s *Store) Sale(ctx context.Context, docNo string) (Sale, error) {
 	var sale Sale
 	var acct, wo *string
 	err := s.DB.QueryRow(ctx, `SELECT doc_no, doc_kind, account, location, terminal, username, wo_no, subtotal_cents,
-		tax_cents, total_cents, tax_rate_bp, simulated, env, created_at FROM sales WHERE doc_no=$1`, docNo).
+		tax_cents, total_cents, tax_rate_bp, simulated, env, created_at, override_by FROM sales WHERE doc_no=$1`, docNo).
 		Scan(&sale.DocNo, &sale.DocKind, &acct, &sale.Location, &sale.Terminal, &sale.User, &wo, &sale.SubtotalCents,
-			&sale.TaxCents, &sale.TotalCents, &sale.TaxRateBP, &sale.Simulated, &sale.Env, &sale.CreatedAt)
+			&sale.TaxCents, &sale.TotalCents, &sale.TaxRateBP, &sale.Simulated, &sale.Env, &sale.CreatedAt, &sale.OverrideBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return sale, ErrNotFound
 	}

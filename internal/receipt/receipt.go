@@ -17,7 +17,7 @@ import (
 type Doc struct {
 	Company  string // STRATFORD TECHNOLOGY
 	Location store.Location
-	Customer *store.Customer // nil = walk-in
+	Customer *store.Customer // always set: no walk-ins
 	Sale     store.Sale
 	// Operator is the operator number of who rang it up. Receipts never
 	// print the associate's name or logon ID, to protect the associate
@@ -122,7 +122,7 @@ func Text(d Doc) []Page {
 	if s.DocKind == "INVOICE" {
 		title = "JOB INVOICE"
 	}
-	acct, name := "WALK-IN", "CUSTOMER"
+	acct, name := "NO ACCOUNT", ""
 	if d.Customer != nil {
 		acct, name = d.Customer.Account, strings.ToUpper(d.Customer.ReceiptName())
 	}
@@ -133,6 +133,9 @@ func Text(d Doc) []Page {
 		// 2018 transaction line: date | time | location | terminal | operator
 		fmt.Sprintf("%s | %s | %s | %s | %04d", t.Format("01/02/2006"), t.Format("15:04"), s.Location, s.Terminal, d.Operator),
 	)
+	if s.OverrideBy != "" {
+		lines = append(lines, "GENERIC ACCOUNT - SUPERVISOR OVERRIDE ON FILE")
+	}
 	if d.WorkOrder != nil {
 		w := d.WorkOrder
 		lines = append(lines,

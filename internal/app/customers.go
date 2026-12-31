@@ -127,6 +127,12 @@ func (s *Session) createCustomer() (*store.Customer, error) {
 
 // pickCustomer asks for a search and returns the chosen account, or nil.
 func (s *Session) pickCustomer(title string) (*store.Customer, error) {
+	return s.pickCustomerOpts(title, false)
+}
+
+// pickCustomerOpts: with generic set (sales only), 42 and 52 find the
+// generic Stratford Customer accounts; everywhere else they are refused.
+func (s *Session) pickCustomerOpts(title string, generic bool) (*store.Customer, error) {
 	u := s.ui
 	for {
 		u.Begin(title, "F3=EXIT  F4=CREATE CUSTOMER")
@@ -136,6 +142,10 @@ func (s *Session) pickCustomer(title string) (*store.Customer, error) {
 		u.S.Put(9, 6, "PHONE NUMBER       4405551234", t.Label)
 		u.S.Put(10, 6, "LAST NAME          SMITH  OR  SMITH,JOHN", t.Label)
 		u.S.Put(11, 6, "BUSINESS NAME      ACME", t.Label)
+		u.S.Put(13, 3, "EVERY SALE AND WORK ORDER NEEDS AN ACCOUNT. NO WALK-INS.", t.Label)
+		if generic {
+			u.S.Put(14, 3, "REFUSES TO GIVE DETAILS: 42 CONSUMER, 52 BUSINESS (SUPERVISOR OVERRIDE)", t.Label)
+		}
 		q, k, err := u.Prompt("SEARCH:", 40, term.KindUpper)
 		if err != nil {
 			return nil, err
@@ -145,6 +155,18 @@ func (s *Session) pickCustomer(title string) (*store.Customer, error) {
 		}
 		if k.Is(term.KeyF4) {
 			return s.createCustomer()
+		}
+		if store.IsGenericAccount(q) {
+			if !generic {
+				u.Message("C05E", "GENERIC ACCOUNTS ARE FOR CREATE NEW ORDER ONLY")
+				continue
+			}
+			c, err := s.cfg.Store.Customer(s.ctx, q)
+			if err != nil {
+				s.fail(err)
+				continue
+			}
+			return &c, nil
 		}
 		found, err := s.cfg.Store.FindCustomers(s.ctx, q, 16)
 		if err != nil {

@@ -13,7 +13,7 @@ Descriptions" document are kept as written; the rest are new series.
 | L03LO | ACCOUNT LOCKED OUT. SEE INFOSEC TO UNLOCK (5th bad password) |
 | L04I | Information (idle sign-off, not built yet) |
 | L05IE | SCIS SYSTEM DOWN. PLEASE CONTACT SCIS IT SERVICES |
-| M05K2 | 2-key turn: a second person with the endorsement approves |
+| M05K2 | 2-key turn: a second person with the endorsement approves (PO = price override, SO = supervisor override for the generic accounts 42 and 52) |
 | MD01E | Insufficient privileges / approval refused |
 | MD02W | Leave without saving? |
 | MD03I | Read-only information |
@@ -27,7 +27,7 @@ Descriptions" document are kept as written; the rest are new series.
 | F | Forms and menus | F01E invalid line number, F02E line can't be changed here, F03E invalid selection |
 | H | Help | H01I help text |
 | V | Field checks | V01E required, V02E amount, V03E date, V04E phone, V05E zip, V06E e-mail, V07E quantity |
-| C | Customers | C01W no match, C02E restricted account |
+| C | Customers | C01W no match, C02E restricted account, C03W Quote Acceptance is for business accounts, C04E every sale needs an account (no walk-ins), C05E generic accounts 42/52 only at CREATE NEW ORDER |
 | W | Work orders | W01I none, W02E not found, W03E raise needs EC, W04I use checkout, W05E get form signed, W06W labor over estimate, W07E move not allowed, W08E not ready for pickup |
 | G | GLPI | G01E ticket not found, G02E can't open ticket, G03E can't read ticket, G04W not solved yet, G05E must be solved for pickup |
 | I | Items | I01E not found, I02E cancelled/deleted, I03E service item on a transaction |

@@ -33,9 +33,12 @@ func (s *Session) drawSale(sale *store.Sale, c *store.Customer, title string) {
 		keys = "F3=BACK TO THE ORDER (BEFORE ANY CARD IS CHARGED)"
 	}
 	u.Begin(title, keys)
-	cust := "WALK-IN (NO ACCOUNT)"
+	cust := "NO ACCOUNT"
 	if c != nil {
 		cust = c.Account + "  " + c.DisplayName()
+		if c.IsGeneric() {
+			cust += "  (GENERIC - SO " + strings.ToLower(sale.OverrideBy) + ")"
+		}
 	}
 	u.S.Put(4, 1, "CUSTOMER: ", th.Label)
 	u.S.Put(4, 11, trunc(cust, 55), th.Value)
@@ -77,12 +80,56 @@ func (s *Session) drawSale(sale *store.Sale, c *store.Customer, title string) {
 	}
 }
 
-func (s *Session) newSale(kind string, c *store.Customer, job *jobCtx) error {
-	sale := &store.Sale{DocKind: kind, Location: s.loc.Code, Terminal: s.term.ID, User: s.user.Username,
-		TaxRateBP: s.loc.TaxRateBP, Env: s.env}
-	if c != nil {
-		sale.Account = c.Account
+// startSale is SALES > CREATE NEW ORDER: no walk-ins, so it asks for the
+// customer first. Typing 42 or 52 picks a generic account (with an SO).
+func (s *Session) startSale() error {
+	c, approver, err := s.saleCustomer()
+	if err != nil || c == nil {
+		return err
 	}
+	return s.newSaleBy("TRANSACTION", c, nil, approver)
+}
+
+// saleCustomer finds the account for a sale. The generic accounts 42
+// (consumer) and 52 (business) need a supervisor override (SO) because they
+// are harder to track for returns; the approver is returned.
+func (s *Session) saleCustomer() (*store.Customer, string, error) {
+	for {
+		c, err := s.pickCustomerOpts("NEW ORDER - FIND CUSTOMER", true)
+		if err != nil || c == nil {
+			return nil, "", err
+		}
+		if !c.IsGeneric() {
+			return c, "", nil
+		}
+		appr, err := s.keyTurn("SO", "GENERIC ACCOUNT "+c.Account+" (SUPERVISOR OVERRIDE)")
+		if err != nil {
+			return nil, "", err
+		}
+		if appr != "" {
+			s.audit("SO-GENERIC", c.Account+" approved by "+appr)
+			s.ui.Message("MD04I", "SUPERVISOR OVERRIDE BY "+strings.ToLower(appr)+". TAKE EXTRA CARE WITH RETURNS")
+			return c, appr, nil
+		}
+	}
+}
+
+func (s *Session) newSale(kind string, c *store.Customer, job *jobCtx) error {
+	if c != nil && c.IsGeneric() {
+		// generic accounts only through CREATE NEW ORDER, with an SO
+		s.ui.Message("C05E", "GENERIC ACCOUNTS ARE FOR CREATE NEW ORDER ONLY")
+		return nil
+	}
+	return s.newSaleBy(kind, c, job, "")
+}
+
+func (s *Session) newSaleBy(kind string, c *store.Customer, job *jobCtx, override string) error {
+	if c == nil {
+		s.ui.Message("C04E", "EVERY SALE NEEDS A CUSTOMER ACCOUNT")
+		return nil
+	}
+	sale := &store.Sale{DocKind: kind, Location: s.loc.Code, Terminal: s.term.ID, User: s.user.Username,
+		TaxRateBP: s.loc.TaxRateBP, Env: s.env, Account: c.Account, OverrideBy: override}
 	title := "CREATE NEW ORDER"
 	if job != nil {
 		sale.WONo = job.wo.No
@@ -230,6 +277,7 @@ func (s *Session) askLine(sale *store.Sale) (int, error) {
 func (s *Session) keyTurn(endorsement, why string) (string, error) {
 	u := s.ui
 	if s.user.Endorsed(endorsement) {
+		s.audit("ENDORSED", s.user.Username+" "+endorsement+" "+why)
 		return s.user.Username, nil
 	}
 	u.Message("M05K2", "2-KEY TURN: "+why)

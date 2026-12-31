@@ -51,7 +51,7 @@ func usage() {
   local -terminal ID            run one terminal on this console (development)
   migrate                       create or update the database tables
   user add USERNAME -first MICHAEL [-middle A] -last TOMC -job 30-02-01 -location B999
-           [-operator 1756] [-domains BRANCH,LOCAL] [-subsystems TRAINING] [-endorse PO]
+           [-operator 1756] [-domains BRANCH,LOCAL] [-subsystems TRAINING] [-endorse PO,SO]
                                 (asks for the password; no -operator = next free number)
   user passwd USERNAME          set a new password (also unlocks)
   user unlock USERNAME          clear an L03LO lockout
@@ -275,7 +275,7 @@ func userCmd(ctx context.Context, args []string) error {
 		loc := fs.String("location", "", "home location, e.g. B999")
 		doms := fs.String("domains", "BRANCH", "logon domains allowed")
 		subs := fs.String("subsystems", "", "LOCAL sub-systems allowed")
-		end := fs.String("endorse", "", "profile endorsements, e.g. PO")
+		end := fs.String("endorse", "", "profile endorsements, e.g. PO,SO (SO = supervisor override)")
 		fs.Parse(args[2:])
 		if *first == "" || *last == "" || *job == "" || *loc == "" {
 			return errors.New("-first, -last, -job and -location are required")

@@ -38,6 +38,18 @@ func (c Customer) ReceiptName() string {
 	return strings.TrimSpace(c.FirstName + " " + c.LastName)
 }
 
+// Generic "Stratford Customer" accounts for customers who refuse to give
+// details. Using one needs a supervisor override (endorsement SO).
+const (
+	GenericConsumer = "42"
+	GenericBusiness = "52"
+)
+
+// IsGeneric reports whether this is one of the generic accounts.
+func (c Customer) IsGeneric() bool { return IsGenericAccount(c.Account) }
+
+func IsGenericAccount(a string) bool { return a == GenericConsumer || a == GenericBusiness }
+
 func (c Customer) HasFlag(f string) bool {
 	for _, x := range c.Flags {
 		if x == f {
@@ -128,6 +140,9 @@ func (s *Store) FindCustomers(ctx context.Context, q string, limit int) ([]Custo
 		c, err := scanCustomer(rows)
 		if err != nil {
 			return nil, err
+		}
+		if c.IsGeneric() { // only reachable by typing 42 or 52 at a sale
+			continue
 		}
 		out = append(out, c)
 	}

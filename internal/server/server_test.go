@@ -108,7 +108,7 @@ func startSession(t *testing.T, st *store.Store, env string) (*term, string) {
 		t.Fatal(err)
 	}
 	if err := st.AddUser(ctx, store.User{Username: "MGR", First: "TEST", Last: "MANAGER", JobCode: "30-01-01", HomeLocation: "B999",
-		Domains: []string{"BRANCH"}, Subsystems: []string{}, Endorsements: []string{"PO"}}, pw); err != nil {
+		Domains: []string{"BRANCH"}, Subsystems: []string{}, Endorsements: []string{"PO", "SO"}}, pw); err != nil {
 		t.Fatal(err)
 	}
 	_, clientPriv, _ := ed25519.GenerateKey(rand.Reader)
@@ -184,7 +184,9 @@ func TestProdIsNavyAndRefusesTheSimulator(t *testing.T) {
 	tm.expect("3  WAREHOUSE FUNCTIONS")
 	tm.expect("5  ACCOUNTING DEPARTMENT")
 	tm.shot("00-prod-main-menu")
-	tm.send("1"+cr, "1"+cr, "760243"+cr, f12, "2", cr, cr)
+	tm.send("1"+cr, "1"+cr, "42"+cr) // mgr holds SO, so no second person
+	tm.expect("SUPERVISOR OVERRIDE BY MGR")
+	tm.send("760243"+cr, f12, "2", cr, cr)
 	tm.expect("P01E")
 }
 
@@ -293,8 +295,17 @@ func TestEndToEnd(t *testing.T) {
 	tm.expect("MAIN MENU")
 
 	// ---- merchandise transaction with a price override (2-key turn)
+	// no walk-ins: the customer comes first; 42 is the generic consumer
+	// account and needs a supervisor override (SO) from someone else
 	tm.send("1"+cr, "1"+cr)
+	tm.expect("NEW ORDER - FIND CUSTOMER")
+	tm.expect("42 CONSUMER, 52 BUSINESS")
+	tm.shot("09a-new-order-find-customer")
+	tm.send("42" + cr)
+	tm.expect("GENERIC ACCOUNT 42")
+	tm.send("mgr"+cr, pw+cr)
 	tm.expect("CREATE NEW ORDER")
+	tm.expect("42  CUSTOMER, STRATFORD  (GENERIC - SO mgr)")
 	tm.send("760243"+cr, "755760"+cr, "755760"+cr)
 	tm.expect("USB-C 6FT")
 	tm.send("22" + cr) // a service item can't go on a transaction
@@ -341,6 +352,15 @@ func TestEndToEnd(t *testing.T) {
 	if !strings.HasPrefix(docs[1].no, "TC-") || docs[1].kind != "TRANSACTION" || docs[1].total != 25735 || docs[1].sim {
 		t.Errorf("transaction wrong: %+v", docs[1])
 	}
+	var acct, by string
+	st.DB.QueryRow(ctx, `SELECT account, override_by FROM sales WHERE doc_no=$1`, docs[1].no).Scan(&acct, &by)
+	if acct != "42" || by != "MGR" {
+		t.Errorf("generic sale account %q override %q, want 42 / mgr", acct, by)
+	}
+	if _, err := st.DB.Exec(ctx, `INSERT INTO sales (doc_no, doc_kind, location, terminal, username, subtotal_cents,
+		tax_cents, total_cents, tax_rate_bp, simulated, env) VALUES ('TC-000000001','TRANSACTION','B999','X','clerk',0,0,0,0,false,'DEVT')`); err == nil {
+		t.Error("database accepted a sale with no account")
+	}
 	var lc string
 	st.DB.QueryRow(ctx, `SELECT lc FROM sale_lines WHERE doc_no=$1 AND line_no=1`, docs[1].no).Scan(&lc)
 	if lc != "PO" {
@@ -358,8 +378,8 @@ func TestEndToEnd(t *testing.T) {
 	}
 	var audits int
 	st.DB.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE code='M05K2'`).Scan(&audits)
-	if audits != 1 {
-		t.Errorf("want 1 M05K2 audit row, got %d", audits)
+	if audits != 2 { // generic account 42 + the price override
+		t.Errorf("want 2 M05K2 audit rows, got %d", audits)
 	}
 
 	// ---- log off, then a TRAINING logon turns the screen purple

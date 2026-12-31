@@ -325,7 +325,7 @@ func (s *Session) salesMenu() error {
 		}
 		switch code {
 		case "NEW":
-			err = s.newSale("TRANSACTION", nil, nil)
+			err = s.startSale()
 		case "VIEW":
 			err = s.viewSale()
 		case "VCUST":

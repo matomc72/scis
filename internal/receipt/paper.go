@@ -1,6 +1,7 @@
 package receipt
 
 import (
+	_ "embed"
 	"fmt"
 	"io"
 	"strings"
@@ -9,7 +10,7 @@ import (
 )
 
 // Paper layout: every SCIS printout is plain ASCII text, 80 columns by 60
-// lines, Courier 11 pt at 6 lines per inch, black only, so it prints the
+// lines, IBM Plex Mono 11 pt at 6 lines per inch, black only, so it prints the
 // same on a monochrome laser on the sales floor as on a color printer in
 // the back office (owner, 2026-12-31). The one non-text mark is a black
 // Code 39 barcode on signature forms so a scanned copy files itself.
@@ -17,6 +18,15 @@ const (
 	PageCols  = 80
 	PageLines = 60
 )
+
+// IBM Plex Mono (SIL Open Font License 1.1, fonts/OFL-IBM-Plex.txt) is
+// embedded so every printer and PDF viewer shows the same face. Its
+// characters are 600/1000 em wide, the same as Courier, so 80 columns fit.
+//
+//go:embed fonts/IBMPlexMono-Regular.ttf
+var plexMono []byte
+
+const fontName = "IBMPlexMono"
 
 // Page is one sheet of text lines. Barcode, if set, prints as bars above
 // the line BarcodeLine (0-based) with its human-readable text on that line.
@@ -157,7 +167,7 @@ func paginate(lines []string, footer func(page, of int) string) []Page {
 	return pages
 }
 
-// WritePDF prints text pages: black Courier, nothing else but barcodes.
+// WritePDF prints text pages: black IBM Plex Mono, nothing else but barcodes.
 func WritePDF(w io.Writer, pages []Page) error {
 	const (
 		pt      = 11.0
@@ -174,9 +184,13 @@ func WritePDF(w io.Writer, pages []Page) error {
 	pdf.SetTextColor(0, 0, 0)
 	pdf.SetFillColor(0, 0, 0)
 	pdf.SetCompression(true)
+	pdf.AddUTF8FontFromBytes(fontName, "", plexMono)
+	if err := pdf.Error(); err != nil {
+		return err
+	}
 	for _, p := range pages {
 		pdf.AddPage()
-		pdf.SetFont("Courier", "", pt)
+		pdf.SetFont(fontName, "", pt)
 		for i, l := range p.Lines {
 			l = fit(l)
 			if l == "" {
