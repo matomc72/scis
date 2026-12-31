@@ -1,0 +1,36 @@
+# SCIS message codes
+
+Line 22 shows a code and a message. The last letters pick the color:
+`E` (and `LO`) error, white on red with a beep; `W` warning, black on yellow;
+anything else information, green. Codes from the 2018 "SCIS Error Messages and
+Descriptions" document are kept as written; the rest are new series.
+
+## 2018 codes in use
+
+| Code | Message |
+|---|---|
+| L01E | USERNAME/PASSWORD INCORRECT (also shown when the user isn't allowed in that domain, so it reveals nothing) |
+| L03LO | ACCOUNT LOCKED OUT. SEE INFOSEC TO UNLOCK (5th bad password) |
+| L04I | Information (idle sign-off, not built yet) |
+| L05IE | SCIS SYSTEM DOWN. PLEASE CONTACT SCIS IT SERVICES |
+| M05K2 | 2-key turn: a second person with the endorsement approves |
+| MD01E | Insufficient privileges / approval refused |
+| MD02W | Leave without saving? |
+| MD03I | Read-only information |
+| MD04I | Information saved |
+| MD07E | Module error. Please contact SCIS IT Services |
+
+## New series (first slice)
+
+| Series | Area | Codes |
+|---|---|---|
+| F | Forms and menus | F01E invalid line number, F02E line can't be changed here, F03E invalid selection |
+| H | Help | H01I help text |
+| V | Field checks | V01E required, V02E amount, V03E date, V04E phone, V05E zip, V06E e-mail, V07E quantity |
+| C | Customers | C01W no match, C02E restricted account |
+| W | Work orders | W01I none, W02E not found, W03E raise needs EC, W04I use checkout, W05E get form signed, W06W labor over estimate, W07E move not allowed, W08E not ready for pickup |
+| G | GLPI | G01E ticket not found, G02E can't open ticket, G03E can't read ticket, G04W not solved yet, G05E must be solved for pickup |
+| I | Items | I01E not found, I02E cancelled/deleted, I03E service item on a transaction |
+| S | Sales | S01E no items, S02E labor line is from GLPI, S03E document not found |
+| P | Payments | P00I approved, P01E simulator refused in PROD, P02E/P03E declined, P04W cancelled, P05E timeout, P06E offline, P07W partial, P08W card charged, finish the sale, P09E/P10E over balance |
+| D | Devices | D01I cash drawer open |
