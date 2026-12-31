@@ -31,6 +31,7 @@ import (
 
 const (
 	f3  = "\x1bOR"
+	f6  = "\x1b[17~"
 	f7  = "\x1b[18~"
 	f8  = "\x1b[19~"
 	f12 = "\x1b[24~"
@@ -238,6 +239,14 @@ func TestEndToEnd(t *testing.T) {
 	var woNo string
 	if err := st.DB.QueryRow(ctx, `SELECT wo_no FROM work_orders`).Scan(&woNo); err != nil {
 		t.Fatal(err)
+	}
+	// print the Service Authorization (plain ASCII, with barcode)
+	tm.send(f6)
+	tm.expect("PRINT FORM")
+	tm.send(cr)
+	tm.expect("SERVICE AUTHORIZATION PRINTED")
+	if fi, err := os.Stat(filepath.Join(spool, "SA-"+woNo+".pdf")); err != nil || fi.Size() < 500 {
+		t.Fatalf("SA form not spooled: %v", err)
 	}
 	// CI -> DG needs the Service Authorization
 	tm.send(f7)

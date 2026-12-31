@@ -1,5 +1,6 @@
-// Package receipt prints Transaction Receipts and Job Invoices on 8.5x11
-// paper (PDF), laid out after the 2018 sample documents.
+// Package receipt prints SCIS paper: Transaction Receipts, Job Invoices with
+// their Work Log, and the signature forms, as plain ASCII text on 8.5x11
+// (see paper.go), laid out after the 2018 sample documents.
 package receipt
 
 import (
@@ -8,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-pdf/fpdf"
 	"github.com/matomc72/scis/internal/glpi"
 	"github.com/matomc72/scis/internal/store"
 	"github.com/matomc72/scis/internal/term"
@@ -47,295 +47,173 @@ func money(c int64) string {
 	return "$" + s
 }
 
-// Write renders the document as PDF.
-func Write(w io.Writer, d Doc) error {
-	pdf := fpdf.New("P", "pt", "Letter", "")
-	pdf.SetMargins(40, 40, 40)
-	pdf.SetAutoPageBreak(true, 50)
-	tr := pdf.UnicodeTranslatorFromDescriptor("")
-	pdf.SetFooterFunc(func() {
-		pdf.SetY(-35)
-		pdf.SetFont("Helvetica", "", 7)
-		pdf.CellFormat(0, 10, tr(fmt.Sprintf("%s  |  %s  |  PAGE %d", d.Sale.DocNo, d.Sale.Env, pdf.PageNo())), "", 0, "C", false, 0, "")
-	})
-	pdf.AddPage()
-	header(pdf, d)
-	if d.Sale.DocKind == "INVOICE" {
-		invoiceBody(pdf, d)
-	} else {
-		transactionBody(pdf, d)
-	}
-	totals(pdf, d)
-	tenders(pdf, d)
-	if d.Sale.Simulated {
-		stamp(pdf)
-	}
-	thanks(pdf, d)
-	if d.Ticket != nil {
-		workLog(pdf, d)
-	}
-	return pdf.Output(w)
-}
-
-func header(pdf *fpdf.Fpdf, d Doc) {
-	l := d.Location
-	pdf.SetTextColor(0, 0, 90) // navy, the organization color
-	pdf.SetFont("Helvetica", "B", 18)
-	pdf.CellFormat(0, 22, d.Company, "", 1, "L", false, 0, "")
-	pdf.SetTextColor(0, 0, 0)
-	pdf.SetFont("Helvetica", "", 9)
-	branch := strings.TrimPrefix(strings.TrimPrefix(l.Code, "B"), "S")
-	// 2018 sample: "Branch Manager: Garrison Harris" under the company name.
-	mgr := titleCase(d.Manager)
-	if mgr == "" {
-		mgr = "Not Assigned"
-	}
-	pdf.CellFormat(0, 12, fmt.Sprintf("%s Manager: %s", kindWord(l.Kind), mgr), "", 1, "L", false, 0, "")
-	line := fmt.Sprintf("%s: %s - Phone: %s", kindWord(l.Kind), branch, phone(l.Phone))
-	pdf.CellFormat(0, 12, line, "", 1, "L", false, 0, "")
-	addr := strings.TrimSpace(fmt.Sprintf("%s, %s, %s %s", l.Address1, l.City, l.State, l.Zip))
-	pdf.CellFormat(0, 12, strings.TrimLeft(addr, ", "), "", 1, "L", false, 0, "")
-	pdf.Ln(6)
-	pdf.SetDrawColor(0, 0, 90)
-	pdf.SetLineWidth(1.5)
-	pdf.Line(40, pdf.GetY(), 572, pdf.GetY())
-	pdf.Ln(10)
-
-	title := "TRANSACTION RECEIPT"
-	if d.Sale.DocKind == "INVOICE" {
-		title = "JOB INVOICE"
-	}
-	pdf.SetFont("Helvetica", "B", 14)
-	pdf.CellFormat(0, 18, title, "", 1, "L", false, 0, "")
-	pdf.SetFont("Courier", "", 10)
-	acct, name := "WALK-IN", "CUSTOMER"
-	if d.Customer != nil {
-		acct, name = d.Customer.Account, d.Customer.ReceiptName()
-	}
-	pdf.CellFormat(260, 13, acct, "", 0, "L", false, 0, "")
-	pdf.CellFormat(0, 13, d.Sale.DocNo, "", 1, "R", false, 0, "")
-	pdf.CellFormat(260, 13, name, "", 0, "L", false, 0, "")
-	pdf.CellFormat(0, 13, fmt.Sprintf("OPERATOR: %04d", d.Operator), "", 1, "R", false, 0, "")
-	// the location's own clock, not the server's
-	zone := d.Location.Zone()
-	t := d.Sale.CreatedAt
-	if t.IsZero() {
-		t = time.Now()
-	}
-	t = t.In(zone)
-	// 2018 transaction line: date | time | location | terminal | operator
-	pdf.CellFormat(0, 13, fmt.Sprintf("%s | %s | %s | %s | %04d", t.Format("01/02/2006"), t.Format("15:04"),
-		d.Sale.Location, d.Sale.Terminal, d.Operator), "", 1, "L", false, 0, "")
-	if d.WorkOrder != nil {
-		w := d.WorkOrder
-		pdf.CellFormat(0, 13, fmt.Sprintf("WORK ORDER %s | GLPI TICKET %d", w.No, w.GLPITicket), "", 1, "L", false, 0, "")
-		pdf.CellFormat(0, 13, fmt.Sprintf("DEVICE: %s  S/N: %s", w.Device, w.Serial), "", 1, "L", false, 0, "")
-	}
-	pdf.Ln(8)
-}
-
 func kindWord(k string) string {
 	switch k {
 	case "BRANCH":
-		return "Branch"
+		return "BRANCH"
 	case "SERVICE":
-		return "Service Center"
+		return "SERVICE CENTER"
 	case "HUB":
-		return "Hub"
+		return "HUB"
 	}
-	return "Home Office"
+	return "HOME OFFICE"
 }
 
-var cols = []struct {
-	title string
-	w     float64
-	align string
-}{
-	{"LC", 26, "L"}, {"ITEM", 52, "L"}, {"DESCRIPTION", 236, "L"}, {"QTY", 34, "R"}, {"TAX", 32, "C"},
-	{"PRICE", 76, "R"}, {"TOTAL", 76, "R"},
+func locNumber(l store.Location) string {
+	return strings.TrimLeft(l.Code, "BSH")
 }
 
-func tableHead(pdf *fpdf.Fpdf) {
-	pdf.SetFont("Helvetica", "B", 9)
-	pdf.SetFillColor(0, 0, 90)
-	pdf.SetTextColor(255, 255, 255)
-	for _, c := range cols {
-		pdf.CellFormat(c.w, 16, c.title, "", 0, c.align, true, 0, "")
+// letterhead is the top of every printout: company, manager, location.
+func letterhead(company string, l store.Location, manager, title string) []string {
+	mgr := strings.ToUpper(manager)
+	if mgr == "" {
+		mgr = "NOT ASSIGNED"
 	}
-	pdf.Ln(-1)
-	pdf.SetTextColor(0, 0, 0)
+	addr := strings.TrimLeft(strings.TrimSpace(fmt.Sprintf("%s, %s, %s %s", l.Address1, l.City, l.State, l.Zip)), ", ")
+	return []string{
+		rule('='),
+		lr(strings.ToUpper(company), title),
+		fmt.Sprintf("%s MANAGER: %s", kindWord(l.Kind), mgr),
+		fmt.Sprintf("%s: %s - PHONE: %s", kindWord(l.Kind), locNumber(l), phone(l.Phone)),
+		addr,
+		rule('='),
+	}
 }
 
-func lines(pdf *fpdf.Fpdf, d Doc) {
-	tableHead(pdf)
-	pdf.SetFont("Courier", "", 9)
-	for i, l := range d.Sale.Lines {
-		if i%2 == 1 {
-			pdf.SetFillColor(235, 238, 248)
-		} else {
-			pdf.SetFillColor(255, 255, 255)
-		}
+// Lines for the item table: 79 columns.
+//
+//	LC ITEM   DESCRIPTION                         QTY TAX       PRICE        TOTAL
+const lineFmt = "%-2s %-6s %-35s %3s %3s %11s %12s"
+
+func itemLines(s store.Sale) []string {
+	out := []string{
+		fmt.Sprintf(lineFmt, "LC", "ITEM", "DESCRIPTION", "QTY", "TAX", "PRICE", "TOTAL"),
+		fmt.Sprintf(lineFmt, "--", "------", strings.Repeat("-", 35), "---", "---", strings.Repeat("-", 11), strings.Repeat("-", 12)),
+	}
+	for _, l := range s.Lines {
 		tax := "N"
 		if l.Tax == "T1" {
 			tax = "T"
 		}
-		vals := []string{l.LC, fmt.Sprintf("%06d", l.ItemNo), l.Description, fmt.Sprint(l.Qty), tax, money(l.PriceCents), money(l.TotalCents)}
-		// description may wrap; measure it
-		descLines := pdf.SplitText(vals[2], cols[2].w-4)
-		h := float64(len(descLines)) * 12
-		if h < 14 {
-			h = 14
+		desc := wrap(ASCII(l.Description), 35)
+		out = append(out, fmt.Sprintf(lineFmt, l.LC, fmt.Sprintf("%06d", l.ItemNo), desc[0], fmt.Sprint(l.Qty), tax,
+			money(l.PriceCents), money(l.TotalCents)))
+		for _, more := range desc[1:] {
+			out = append(out, strings.Repeat(" ", 10)+more)
 		}
-		x, y := pdf.GetX(), pdf.GetY()
-		for j, c := range cols {
-			if j == 2 {
-				pdf.MultiCell(c.w, 12, vals[j], "", c.align, true)
-				pdf.SetXY(x+sumW(j+1), y)
-				continue
-			}
-			pdf.CellFormat(c.w, h, vals[j], "", 0, c.align, true, 0, "")
-		}
-		pdf.SetXY(x, y+h)
 	}
-	pdf.Ln(6)
+	return out
 }
 
-func sumW(n int) float64 {
-	s := 0.0
-	for i := 0; i < n; i++ {
-		s += cols[i].w
-	}
-	return s
+func total(label, val string) string {
+	return fmt.Sprintf("%66s %13s", label, val)
 }
 
-func transactionBody(pdf *fpdf.Fpdf, d Doc) { lines(pdf, d) }
-
-func invoiceBody(pdf *fpdf.Fpdf, d Doc) {
-	pdf.SetFont("Helvetica", "B", 8)
-	heads := []string{"--ENTRY DATE--", "--TERMS--", "--WORK ORDER--", "--GLPI TICKET--"}
-	zone := d.Location.Zone()
-	vals := []string{d.Sale.CreatedAt.In(zone).Format("01/02/2006"), "PAID AT PICKUP", "", ""}
-	if d.WorkOrder != nil {
-		vals[0] = d.WorkOrder.CreatedAt.In(zone).Format("01/02/2006")
-		vals[2] = d.WorkOrder.No
-		vals[3] = fmt.Sprint(d.WorkOrder.GLPITicket)
-	}
-	for _, h := range heads {
-		pdf.CellFormat(133, 12, h, "", 0, "C", false, 0, "")
-	}
-	pdf.Ln(-1)
-	pdf.SetFont("Courier", "", 9)
-	for _, v := range vals {
-		pdf.CellFormat(133, 12, v, "", 0, "C", false, 0, "")
-	}
-	pdf.Ln(18)
-	lines(pdf, d)
-}
-
-func totals(pdf *fpdf.Fpdf, d Doc) {
+// Text lays out a receipt or job invoice (and its work log) as pages.
+func Text(d Doc) []Page {
 	s := d.Sale
-	row := func(label, val string, bold bool) {
-		style := ""
-		if bold {
-			style = "B"
-		}
-		pdf.SetFont("Helvetica", style, 10)
-		pdf.CellFormat(400, 14, label, "", 0, "R", false, 0, "")
-		pdf.SetFont("Courier", style, 10)
-		pdf.CellFormat(0, 14, val, "", 1, "R", false, 0, "")
+	zone := d.Location.Zone()
+	t := s.CreatedAt
+	if t.IsZero() {
+		t = time.Now()
 	}
-	row("SUBTOTAL:", money(s.SubtotalCents), false)
-	row(fmt.Sprintf("TAX 1 (%s%%):", rate(s.TaxRateBP)), money(s.TaxCents), false)
-	row("TOTAL:", money(s.TotalCents), true)
-}
-
-func rate(bp int) string {
-	s := fmt.Sprintf("%d.%02d", bp/100, bp%100)
-	return s
-}
-
-func tenders(pdf *fpdf.Fpdf, d Doc) {
+	t = t.In(zone)
+	title := "TRANSACTION RECEIPT"
+	if s.DocKind == "INVOICE" {
+		title = "JOB INVOICE"
+	}
+	acct, name := "WALK-IN", "CUSTOMER"
+	if d.Customer != nil {
+		acct, name = d.Customer.Account, strings.ToUpper(d.Customer.ReceiptName())
+	}
+	lines := letterhead(d.Company, d.Location, d.Manager, title)
+	lines = append(lines,
+		lr(acct, s.DocNo),
+		lr(name, fmt.Sprintf("OPERATOR: %04d", d.Operator)),
+		// 2018 transaction line: date | time | location | terminal | operator
+		fmt.Sprintf("%s | %s | %s | %s | %04d", t.Format("01/02/2006"), t.Format("15:04"), s.Location, s.Terminal, d.Operator),
+	)
+	if d.WorkOrder != nil {
+		w := d.WorkOrder
+		lines = append(lines,
+			fmt.Sprintf("WORK ORDER %s | GLPI TICKET %d | CHECKED IN %s", w.No, w.GLPITicket, w.CreatedAt.In(zone).Format("01/02/2006")),
+			fmt.Sprintf("DEVICE: %s   S/N: %s", w.Device, w.Serial),
+			"TERMS: PAID AT PICKUP",
+		)
+	}
+	lines = append(lines, rule('-'))
+	lines = append(lines, itemLines(s)...)
+	lines = append(lines, rule('-'),
+		total("SUBTOTAL:", money(s.SubtotalCents)),
+		total(fmt.Sprintf("TAX 1 (%d.%02d%%):", s.TaxRateBP/100, s.TaxRateBP%100), money(s.TaxCents)),
+		total("TOTAL:", money(s.TotalCents)),
+	)
 	var change int64
-	for _, t := range d.Sale.Tenders {
-		label := t.Kind
-		if t.Kind == "CARD" {
-			label = fmt.Sprintf("%s CARD ****%s AUTH %s", t.CardBrand, t.CardLast4, t.AuthCode)
+	for _, tn := range s.Tenders {
+		label := tn.Kind + " PAYMENT:"
+		if tn.Kind == "CARD" {
+			label = fmt.Sprintf("%s ****%s AUTH %s:", tn.CardBrand, tn.CardLast4, tn.AuthCode)
 		}
-		pdf.SetFont("Helvetica", "", 10)
-		pdf.CellFormat(400, 14, label+" PAYMENT:", "", 0, "R", false, 0, "")
-		pdf.SetFont("Courier", "", 10)
-		pdf.CellFormat(0, 14, money(t.AmountCents), "", 1, "R", false, 0, "")
-		change += t.ChangeCents
+		lines = append(lines, total(label, money(tn.AmountCents)))
+		change += tn.ChangeCents
 	}
-	if len(d.Sale.Tenders) > 0 {
-		pdf.SetFont("Helvetica", "", 10)
-		pdf.CellFormat(400, 14, "CHANGE DUE:", "", 0, "R", false, 0, "")
-		pdf.SetFont("Courier", "", 10)
-		pdf.CellFormat(0, 14, money(change), "", 1, "R", false, 0, "")
+	if len(s.Tenders) > 0 {
+		lines = append(lines, total("CHANGE DUE:", money(change)))
 	}
-	pdf.Ln(8)
-}
-
-func stamp(pdf *fpdf.Fpdf) {
-	pdf.SetFont("Helvetica", "B", 14)
-	pdf.SetTextColor(200, 0, 0)
-	pdf.CellFormat(0, 22, simStamp, "1", 1, "C", false, 0, "")
-	pdf.SetTextColor(0, 0, 0)
-	pdf.Ln(8)
-}
-
-func thanks(pdf *fpdf.Fpdf, d Doc) {
-	pdf.SetFont("Helvetica", "", 9)
-	msg := fmt.Sprintf("We thank you for your business. If you have questions, please call %s at %s. "+
-		"Please choose %s again for all your technology needs. Thank you.",
-		d.Location.Name, phone(d.Location.Phone), titleCase(d.Company))
+	lines = append(lines, "")
+	if s.Simulated {
+		stamp := "*** SIMULATED - NOT A REAL PAYMENT ***"
+		box := "+" + strings.Repeat("-", len(stamp)+4) + "+"
+		lines = append(lines, center(box), center("|  "+stamp+"  |"), center(box), "")
+	}
+	msg := fmt.Sprintf("WE THANK YOU FOR YOUR BUSINESS. IF YOU HAVE QUESTIONS, PLEASE CALL %s AT %s. "+
+		"PLEASE CHOOSE %s AGAIN FOR ALL YOUR TECHNOLOGY NEEDS. THANK YOU.",
+		d.Location.Name, phone(d.Location.Phone), strings.ToUpper(d.Company))
 	if d.Ticket != nil {
-		msg += " Your work log is on the next page: every minute we charged for is listed."
+		msg += " YOUR WORK LOG IS ON THE NEXT PAGE: EVERY MINUTE WE CHARGED FOR IS LISTED."
 	}
-	pdf.MultiCell(0, 12, msg, "", "L", false)
+	lines = append(lines, wrap(msg, PageCols)...)
+	lines = append(lines, rule('='))
+
+	footer := func(doc string) func(int, int) string {
+		return func(p, of int) string { return fmt.Sprintf("%s | %s | PAGE %d OF %d", doc, s.Env, p, of) }
+	}
+	pages := paginate(lines, footer(s.DocNo))
+	if d.Ticket != nil {
+		wl := workLog(d)
+		pages = append(pages, paginate(wl, footer(s.DocNo+" WORK LOG"))...)
+	}
+	return pages
 }
 
-func titleCase(s string) string {
-	words := strings.Fields(strings.ToLower(s))
-	for i, w := range words {
-		r := []rune(w)
-		words[i] = strings.ToUpper(string(r[0])) + string(r[1:])
-	}
-	return strings.Join(words, " ")
-}
-
-// workLog prints every timed GLPI task: tech, date, exact minutes, notes.
+// workLog lists every timed GLPI task: date, tech, exact time, work done.
 // Only internal notes without time stay off the page.
-func workLog(pdf *fpdf.Fpdf, d Doc) {
+func workLog(d Doc) []string {
 	t := d.Ticket
-	pdf.AddPage()
-	pdf.SetTextColor(0, 0, 90)
-	pdf.SetFont("Helvetica", "B", 16)
-	pdf.CellFormat(0, 20, "WORK LOG", "", 1, "L", false, 0, "")
-	pdf.SetTextColor(0, 0, 0)
-	pdf.SetFont("Courier", "", 10)
-	pdf.CellFormat(0, 13, fmt.Sprintf("%s | WORK ORDER %s | GLPI TICKET %d", d.Sale.DocNo, d.WorkOrder.No, t.ID), "", 1, "L", false, 0, "")
-	pdf.Ln(8)
-	pdf.SetFont("Helvetica", "B", 9)
-	pdf.SetFillColor(0, 0, 90)
-	pdf.SetTextColor(255, 255, 255)
-	pdf.CellFormat(70, 16, "DATE", "", 0, "L", true, 0, "")
-	pdf.CellFormat(60, 16, "TECH", "", 0, "L", true, 0, "")
-	pdf.CellFormat(70, 16, "TIME", "", 0, "R", true, 0, "")
-	pdf.CellFormat(0, 16, "  WORK DONE", "", 1, "L", true, 0, "")
-	pdf.SetTextColor(0, 0, 0)
-	pdf.SetFont("Courier", "", 9)
+	zone := d.Location.Zone()
+	lines := letterhead(d.Company, d.Location, d.Manager, "WORK LOG")
+	lines = append(lines,
+		fmt.Sprintf("%s | WORK ORDER %s | GLPI TICKET %d", d.Sale.DocNo, d.WorkOrder.No, t.ID),
+		rule('-'),
+		fmt.Sprintf("%-10s %-8s %11s  %s", "DATE", "TECH", "TIME", "WORK DONE"),
+		fmt.Sprintf("%-10s %-8s %11s  %s", "----------", "--------", "-----------", strings.Repeat("-", 46)),
+	)
 	for _, k := range t.TimedTasks() {
-		y := pdf.GetY()
-		pdf.CellFormat(70, 13, k.Date.In(d.Location.Zone()).Format("01/02/2006"), "", 0, "L", false, 0, "")
-		pdf.CellFormat(60, 13, k.Tech, "", 0, "L", false, 0, "")
-		pdf.CellFormat(70, 13, glpi.Duration(k.Minutes), "", 0, "R", false, 0, "")
-		pdf.SetXY(240, y)
-		pdf.MultiCell(0, 13, "  "+strings.ToUpper(k.Content), "", "L", false)
+		text := wrap(strings.ToUpper(ASCII(k.Content)), 46)
+		lines = append(lines, fmt.Sprintf("%-10s %-8s %11s  %s", k.Date.In(zone).Format("01/02/2006"), pad(k.Tech, 8),
+			glpi.Duration(k.Minutes), text[0]))
+		for _, more := range text[1:] {
+			lines = append(lines, strings.Repeat(" ", 33)+more)
+		}
 	}
-	pdf.Ln(6)
 	mins := t.TotalMinutes()
-	pdf.SetFont("Helvetica", "B", 10)
-	pdf.CellFormat(0, 14, fmt.Sprintf("TOTAL TIME: %s (%d MINUTES, NOT ROUNDED)", glpi.Duration(mins), mins), "", 1, "L", false, 0, "")
-	pdf.CellFormat(0, 14, fmt.Sprintf("LABOR: %d MIN x %s/HR / 60 = %s", mins, money(d.LaborRate), money(glpi.LaborCents(mins, d.LaborRate))), "", 1, "L", false, 0, "")
+	lines = append(lines, rule('-'),
+		fmt.Sprintf("TOTAL TIME: %s (%d MINUTES, NOT ROUNDED)", glpi.Duration(mins), mins),
+		fmt.Sprintf("LABOR: %d MIN x %s/HR / 60 = %s", mins, money(d.LaborRate), money(glpi.LaborCents(mins, d.LaborRate))),
+		rule('='),
+	)
+	return lines
 }
+
+// Write renders a receipt or job invoice as PDF.
+func Write(w io.Writer, d Doc) error { return WritePDF(w, Text(d)) }

@@ -195,7 +195,7 @@ func (s *Session) viewCustomer(account string) error {
 			return nil
 		}
 		f := &term.Form{UI: s.ui, Title: "CUSTOMER ACCOUNT",
-			Keys:   "F1=HELP F3=EXIT F7=WORK ORDERS F8=NEW WORK ORDER F9=NEW SALE F12=SAVE",
+			Keys:   "F3=EXIT F6=QA FORM F7=WORK ORDERS F8=NEW WO F9=NEW SALE F12=SAVE",
 			Fields: customerFields(&c, false, s.loc.Zone())}
 		f.Extra = func(f *term.Form) {
 			t := s.ui.S.Theme()
@@ -220,7 +220,7 @@ func (s *Session) viewCustomer(account string) error {
 		before := snapshot(f)
 		f.OnKey = func(f *term.Form, k term.Key) (bool, error) {
 			switch k.Code {
-			case term.KeyF7, term.KeyF8, term.KeyF9:
+			case term.KeyF6, term.KeyF7, term.KeyF8, term.KeyF9:
 				return true, nil
 			}
 			return false, nil
@@ -256,6 +256,12 @@ func (s *Session) viewCustomer(account string) error {
 			return nil
 		}
 		switch k.Code {
+		case term.KeyF6:
+			if c.Kind != "B" {
+				s.ui.Message("C03W", "QUOTE ACCEPTANCE IS FOR BUSINESS ACCOUNTS")
+				continue
+			}
+			err = s.printForm(&c, nil, []string{"QA"})
 		case term.KeyF7:
 			err = s.customerWorkOrders(&c)
 		case term.KeyF8:

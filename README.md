@@ -26,7 +26,8 @@ This repository is the code; when the two disagree, ask the owner.
 | Transactions | Merchandise sale (`TC-#########`): item numbers from the 2018 matrix, scanner-friendly (item number + Enter), repeat scans add quantity, "enter price/description" items, service items refused (they belong on a job invoice), F8 change line, F9 void line. A price change is a price override (`PO`) and needs a PO endorsement or a 2-key turn (`M05K2`) from someone who has one. |
 | Job invoices | Checkout/pickup (`I-#########`): needs status RP, a solved GLPI ticket and the Release and Receipt (RR). The labor line comes from GLPI; parts can be added. The work order moves to PU in the same database transaction as the invoice. |
 | Tender | Cash (change, simulated drawer), check, card through the simulated reader (approve, insufficient funds, expired, partial, cancel, timeout, offline; AUTO mode in System Settings: amounts ending .01 decline, .02 time out). PROD takes no simulated cards. |
-| Paper | Transaction Receipt and Job Invoice on 8.5x11 as PDF, laid out after the 2018 samples, navy header, with a "Branch Manager: First Last" line (Service Center Manager at service centers). The associate shows only as an operator number (e.g. `OPERATOR: 1756`), never by name or logon ID, to protect them. The manager is the General Manager (job 30-01-01) whose home is that location, unless `scis location manager` sets a name. Job invoices add a WORK LOG page listing every timed task, the exact minutes and the math. Simulated payments are stamped `*** SIMULATED - NOT A REAL PAYMENT ***`. Reprint from VIEW PAST ORDER (F6). |
+| Paper | Everything SCIS prints is plain black ASCII text (80 columns x 60 lines, Courier, 6 lines per inch) so it prints on monochrome lasers on the sales floor and in the work areas; no colour, logos or shading. Transaction Receipt and Job Invoice on 8.5x11 as PDF, laid out after the 2018 samples, with a "Branch Manager: First Last" line (Service Center Manager at service centers). The associate shows only as an operator number (e.g. `OPERATOR: 1756`), never by name or logon ID, to protect them. The manager is the General Manager (job 30-01-01) whose home is that location, unless `scis location manager` sets a name. Job invoices add a WORK LOG page listing every timed task, the exact minutes and the math. Simulated payments are stamped `*** SIMULATED - NOT A REAL PAYMENT ***`. Reprint from VIEW PAST ORDER (F6). |
+| Forms | The five test signature forms (version TEST-1, marked SAMPLE FORM - FOR TESTING ONLY): Service Authorization, Estimate Change, Data Work Waiver and Release and Receipt from the work order (F6=FORMS), Quote Acceptance from a business account (F6). Each is one ASCII page with the operator number and a black Code 39 barcode (e.g. `SA-123456789`) so the signed scan can file itself later. |
 | Time zones | Every location has its own time zone (`locations.time_zone`, default America/New_York). Line 1, screen dates and receipts use the location's clock, never the server's; times are stored in UTC. The business day and nightly process, when built, follow the same rule. |
 | Audit | Logons, failures, lockouts, saves, status moves, overrides, card results and reprints go to `audit_log`. |
 
@@ -41,8 +42,9 @@ This repository is the code; when the two disagree, ask the owner.
 - **Printing** writes PDFs to `SCIS_SPOOL`. Sending them to the terminal's
   laser printer comes next.
 - **Cash drawer** (APG NetPRO) is a message for now.
-- **Signatures** are paper only (SA, EC, RR prompts). The FORMS file, scans
-  and the Data Work Waiver come later.
+- **Signatures** are paper only (SA, EC, RR prompts). Forms print, but the
+  versioned FORMS file and scan filing come later; the wording is placeholder
+  text a lawyer must review.
 - Departments other than Sales, Front Office and System Settings say
   `NOT BUILT YET`. Quotes, returns, record tiers (branch/hub/archive), pins,
   AR, journal export, fleet and HR are in the spec, not the code.
@@ -118,7 +120,7 @@ internal/app        the SCIS screens (logon, menus, customers, work orders, sale
 internal/store      PostgreSQL; migrations/*.sql are embedded and applied in order
 internal/glpi       GLPI ticket reader (stub for now) and exact-minute labor math
 internal/pay        card reader layer (simulator for now)
-internal/receipt    8.5x11 Transaction Receipt / Job Invoice / Work Log PDFs
+internal/receipt    plain ASCII pages (receipt, invoice, work log, forms) -> PDF
 internal/server     SSH front door
 internal/vt         small terminal emulator for tests and screenshots
 docs/               codes and decisions

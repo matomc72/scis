@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/matomc72/scis/internal/glpi"
+	"github.com/matomc72/scis/internal/receipt"
 	"github.com/matomc72/scis/internal/store"
 	"github.com/matomc72/scis/internal/term"
 )
@@ -176,7 +177,7 @@ func (s *Session) viewWorkOrder(no string) error {
 		c, _ := s.cfg.Store.Customer(s.ctx, w.Account)
 		closed := w.Status == "PU" || w.Status == "CX"
 		f := &term.Form{UI: s.ui, Title: "WORK ORDER " + w.No,
-			Keys: "F1=HELP F3=EXIT F7=CHANGE STATUS F8=LABOR FROM GLPI F9=HISTORY F12=SAVE",
+			Keys: "F3=EXIT F6=FORMS F7=STATUS F8=LABOR FROM GLPI F9=HISTORY F12=SAVE",
 			Fields: []*term.Field{
 				{Label: "CUSTOMER", Value: w.Account + " " + c.DisplayName(), ReadOnly: true},
 				{Label: "GLPI TICKET #", Value: fmt.Sprint(w.GLPITicket), ReadOnly: true},
@@ -189,7 +190,7 @@ func (s *Session) viewWorkOrder(no string) error {
 				{Label: "ESTIMATE", Width: 10, Kind: term.KindMoney, Value: term.Money(w.EstimateCents), ReadOnly: closed},
 			}}
 		f.OnKey = func(f *term.Form, k term.Key) (bool, error) {
-			return k.Code == term.KeyF7 || k.Code == term.KeyF8 || k.Code == term.KeyF9, nil
+			return k.Code == term.KeyF6 || k.Code == term.KeyF7 || k.Code == term.KeyF8 || k.Code == term.KeyF9, nil
 		}
 		before := snapshot(f)
 		res, k, err := f.Run()
@@ -230,6 +231,8 @@ func (s *Session) viewWorkOrder(no string) error {
 			continue
 		}
 		switch k.Code {
+		case term.KeyF6:
+			err = s.printForm(&c, &w, []string{"SA", "EC", "DW", "RR"})
 		case term.KeyF7:
 			err = s.changeStatus(w)
 		case term.KeyF8:
@@ -361,4 +364,47 @@ func (s *Session) showHistory(w store.WorkOrder) error {
 	}
 	_, err = u.Pause("PRESS ENTER TO RETURN")
 	return err
+}
+
+// printForm prints a signature form (plain ASCII, one page, with a barcode
+// so the signed scan files itself).
+func (s *Session) printForm(c *store.Customer, w *store.WorkOrder, codes []string) error {
+	choices := make([]term.Choice, len(codes))
+	for i, code := range codes {
+		choices[i] = term.Choice{Code: code, Text: receipt.FormNames[code]}
+	}
+	code, k, err := s.ui.DropDown(6, 30, "PRINT FORM", choices, codes[0])
+	if err != nil || !k.Is(term.KeyEnter) {
+		return err
+	}
+	d := receipt.FormData{Company: s.cfg.Company, Location: s.loc, Customer: *c, WorkOrder: w,
+		Operator: s.user.OperatorNo, Env: s.env, UnclaimedDays: 90, Warranty: "30 days parts and labor"}
+	if mgr, err := s.cfg.Store.ManagerName(s.ctx, s.loc); err == nil {
+		d.Manager = mgr
+	}
+	if diag, err := s.cfg.Store.Item(s.ctx, 22); err == nil {
+		d.DiagFeeCents = diag.PriceCents
+	}
+	if w != nil && code == "EC" {
+		if t, err := s.cfg.GLPI.Ticket(s.ctx, w.GLPITicket); err == nil {
+			d.NewTotalCents = glpi.LaborCents(t.TotalMinutes(), s.laborRate(w.LaborItem))
+		}
+	}
+	pg, err := receipt.FormText(code, d)
+	if err != nil {
+		s.fail(err)
+		return nil
+	}
+	name := code + "-" + c.Account
+	if w != nil {
+		name = code + "-" + w.No
+	}
+	where, err := s.spool(name, []receipt.Page{pg})
+	if err != nil {
+		s.fail(err)
+		return nil
+	}
+	s.audit("FORM-PRINT", name+" "+receipt.FormVersion)
+	s.ui.Message("MD04I", trunc(receipt.FormNames[code]+" PRINTED TO "+where, 70))
+	return nil
 }

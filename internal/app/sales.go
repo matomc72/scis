@@ -483,15 +483,21 @@ func (s *Session) printDoc(sale store.Sale, c *store.Customer, job *jobCtx) (str
 	if job != nil {
 		d.WorkOrder, d.Ticket, d.LaborRate = &job.wo, &job.ticket, job.rate
 	}
+	return s.spool(sale.DocNo, receipt.Text(d))
+}
+
+// spool writes text pages as a PDF to the spool folder until printers are
+// wired; returns the path.
+func (s *Session) spool(name string, pages []receipt.Page) (string, error) {
 	if err := os.MkdirAll(s.cfg.SpoolDir, 0o750); err != nil {
 		return "", err
 	}
-	path := filepath.Join(s.cfg.SpoolDir, sale.DocNo+".pdf")
+	path := filepath.Join(s.cfg.SpoolDir, name+".pdf")
 	fh, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
 	if err != nil {
 		return "", err
 	}
-	if err := receipt.Write(fh, d); err != nil {
+	if err := receipt.WritePDF(fh, pages); err != nil {
 		fh.Close()
 		return "", err
 	}
