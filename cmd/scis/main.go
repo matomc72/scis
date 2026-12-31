@@ -60,6 +60,11 @@ func usage() {
   location manager CODE "FIRST LAST"
                                 name printed as the location's manager on receipts
                                 (blank = the General Manager whose home is CODE)
+  fleet check                   nightly maintenance check: writes AREQ/AMSG entries
+                                for vehicles coming due (run at 03:00 from a timer)
+  fleet plan [-oil-miles 5000] [-oil-months 6] [-warn-miles 500] [-warn-days 14]
+             [-big-warn-miles 1000] [-tag-warn-days 30]
+                                show or change the fleet-wide maintenance plan
 `)
 	os.Exit(2)
 }
@@ -85,6 +90,8 @@ func main() {
 		err = terminalCmd(ctx, os.Args[2:])
 	case "location":
 		err = locationCmd(ctx, os.Args[2:])
+	case "fleet":
+		err = fleetCmd(ctx, os.Args[2:])
 	default:
 		usage()
 	}
@@ -376,5 +383,55 @@ func locationCmd(ctx context.Context, args []string) error {
 	}
 	st.Audit(ctx, "", "", "LOC-MGR", strings.ToUpper(args[1]+" "+name))
 	fmt.Println("manager set for", strings.ToUpper(args[1]))
+	return nil
+}
+
+func fleetCmd(ctx context.Context, args []string) error {
+	if len(args) < 1 {
+		usage()
+	}
+	st, err := openStore(ctx)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	switch args[0] {
+	case "check":
+		n, err := st.FleetCheck(ctx, time.Now())
+		if err != nil {
+			return err
+		}
+		st.Audit(ctx, "SYSTEM", "", "FLEET-CHECK", fmt.Sprintf("%d entries", n))
+		fmt.Printf("fleet check: %d log entries written\n", n)
+		return nil
+	case "plan":
+		p, err := st.FleetPlan(ctx)
+		if err != nil {
+			return err
+		}
+		fs := flag.NewFlagSet("fleet plan", flag.ExitOnError)
+		fs.IntVar(&p.OilMiles, "oil-miles", p.OilMiles, "routine maintenance every N miles")
+		fs.IntVar(&p.OilMonths, "oil-months", p.OilMonths, "... or every N months, whichever comes first")
+		fs.IntVar(&p.WarnMiles, "warn-miles", p.WarnMiles, "warn N miles ahead")
+		fs.IntVar(&p.WarnDays, "warn-days", p.WarnDays, "... or N days ahead, whichever comes first")
+		fs.IntVar(&p.BigWarnMiles, "big-warn-miles", p.BigWarnMiles, "warn N miles before M50K-M250")
+		fs.IntVar(&p.TagWarnDays, "tag-warn-days", p.TagWarnDays, "warn N days before tags expire")
+		fs.Parse(args[1:])
+		if fs.NFlag() > 0 {
+			if p.OilMiles <= 0 || p.OilMonths <= 0 || p.WarnMiles < 0 || p.WarnDays < 0 {
+				return errors.New("intervals must be positive")
+			}
+			if err := st.SetFleetPlan(ctx, p); err != nil {
+				return err
+			}
+			st.Audit(ctx, "", "", "FLEET-PLAN", fmt.Sprintf("%+v", p))
+		}
+		fmt.Printf("routine maintenance  every %d miles or %d months, whichever comes first\n", p.OilMiles, p.OilMonths)
+		fmt.Printf("early warning        %d miles or %d days ahead, whichever comes first\n", p.WarnMiles, p.WarnDays)
+		fmt.Printf("50,000-mile services every %d miles up to %d, warning %d miles ahead\n", p.BigEvery, p.BigMax, p.BigWarnMiles)
+		fmt.Printf("tags                 warning %d days before they expire\n", p.TagWarnDays)
+		return nil
+	}
+	usage()
 	return nil
 }

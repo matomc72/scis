@@ -11,7 +11,7 @@ reference screen.
 The full design is the SCIS specification (Claude Doc, owner's account).
 This repository is the code; when the two disagree, ask the owner.
 
-## What works today (first slice, v0.1.0)
+## What works today (v0.2.0: first slice plus fleet)
 
 | Area | What you can do |
 |---|---|
@@ -29,6 +29,7 @@ This repository is the code; when the two disagree, ask the owner.
 | Tender | Cash (change, simulated drawer), check, card through the simulated reader (approve, insufficient funds, expired, partial, cancel, timeout, offline; AUTO mode in System Settings: amounts ending .01 decline, .02 time out). PROD takes no simulated cards. |
 | Paper | Everything SCIS prints is plain black ASCII text (80 columns x 60 lines, IBM Plex Mono embedded in every PDF, 6 lines per inch, with the document title double size and bold between two bold rules so each printout is easy to tell apart; the font is under the SIL Open Font License, `internal/receipt/fonts/OFL-IBM-Plex.txt`) so it prints on monochrome lasers on the sales floor and in the work areas; no colour, logos or shading. Transaction Receipt and Job Invoice on 8.5x11 as PDF, laid out after the 2018 samples, with a "Branch Manager: First Last" line (Service Center Manager at service centers). The associate shows only as an operator number (e.g. `OPERATOR: 1756`), never by name or logon ID, to protect them. The manager is the General Manager (job 30-01-01) whose home is that location, unless `scis location manager` sets a name. Job invoices add a WORK LOG page listing every timed task, the exact minutes and the math. Simulated payments are stamped `*** SIMULATED - NOT A REAL PAYMENT ***`. Reprint from VIEW PAST ORDER (F6). |
 | Forms | The five test signature forms (version TEST-1, marked SAMPLE FORM - FOR TESTING ONLY): Service Authorization, Estimate Change, Data Work Waiver and Release and Receipt from the work order (F6=FORMS), Quote Acceptance from a business account (F6). Each is one ASCII page with the operator number and a black Code 39 barcode (e.g. `SA-123456789`) so the signed scan can file itself later. |
+| Transportation (fleet) | ADD VEHICLE (VIN, year, make, model, color, plate, county, tag expiry, starting miles, home location and the hub garage that services it; starts UNPR), EDIT VEHICLE (status drop-down UNPR PRKD ASGN LOAN OSRV TOTL AUCT SOLD RETR, assigned driver, per-vehicle oil interval), ADD MILES FOR WEEK (week ending Saturday; lower than the last reading is refused, over 3,000 in a week asks), SERVICE DUE, VIEW SERVICE LOG and a printed VEHICLE SERVICE LOG in the 2018 layout (Date, Code, Description, Miles). Every change writes a 2018 log code (VIDA, VIDC, PROS, INTM, ISRV, ASGN, USGN, LOAN, status codes). Service entries say who did the work: IN HOUSE at the hub garage (the normal case, since hubs do fleet repairs to save money) or OUTSIDE with the shop name and a reason, plus the cost. RMAN (routine maintenance) brings up the routine checklist (oil and filter, tire rotation, tire pressure and tread, air filter, cabin filter, wipers, fluids, brakes, lights, battery and belts, multi-point inspection) for the tech to mark DONE, CHANGED or NOT DONE on each line. F8 sends a service request (SREQ) to the vehicle's hub garage. One fleet plan, adjustable per vehicle: routine maintenance every 5,000 miles or 6 months, whichever comes first, warned 500 miles or 14 days ahead, whichever comes first; the 50,000-mile services M50K to M250 warned 1,000 miles ahead; tag renewal warned 30 days ahead. No retirement flag: techs and supervisors decide. Drivers (job codes with the `MILES` menu, e.g. 30-04-01) see only ADD MILES FOR WEEK for the vehicle assigned to them. Home office sees every vehicle; a branch or hub sees the ones based or garaged there. |
 | Time zones | Every location has its own time zone (`locations.time_zone`, default America/New_York). Line 1, screen dates and receipts use the location's clock, never the server's; times are stored in UTC. The business day and nightly process, when built, follow the same rule. |
 | Audit | Logons, failures, lockouts, saves, status moves, overrides, card results and reprints go to `audit_log`. |
 
@@ -46,9 +47,9 @@ This repository is the code; when the two disagree, ask the owner.
 - **Signatures** are paper only (SA, EC, RR prompts). Forms print, but the
   versioned FORMS file and scan filing come later; the wording is placeholder
   text a lawyer must review.
-- Departments other than Sales, Front Office and System Settings say
+- Departments other than Sales, Front Office, Transportation and System Settings say
   `NOT BUILT YET`. Quotes, returns, record tiers (branch/hub/archive), pins,
-  AR, journal export, fleet and HR are in the spec, not the code.
+  AR, journal export and HR (EAP next) are in the spec, not the code.
 - Driver's license and date of birth from the 2018 account form are left out
   until the owner decides they are needed (less personal data to protect).
 
@@ -78,6 +79,12 @@ export SCIS_DSN='postgres://scis:pick-a-password@localhost/scis_devt'
 SCIS_ENV=DEVT ./scis serve
 ssh -t -p 2222 terminal@localhost
 ```
+
+Fleet: run `./scis fleet check` once a night (for example 03:00
+from a systemd timer) to write AREQ and AMSG entries for service coming due
+(each only once until it is done) and AMSG for missing weekly miles.
+`./scis fleet plan` shows the plan; `-oil-miles`, `-oil-months`,
+`-warn-miles`, `-warn-days`, `-big-warn-miles` and `-tag-warn-days` change it.
 
 `./scis local -terminal B999-REG01` runs one terminal on the current console
 without SSH (development only).

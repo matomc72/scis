@@ -17,7 +17,7 @@ import (
 	"github.com/matomc72/scis/internal/term"
 )
 
-const Version = "0.1.0"
+const Version = "0.2.0"
 
 type Config struct {
 	Company  string // STRATFORD TECHNOLOGY
@@ -239,6 +239,12 @@ var mainMenu = []term.MenuItem{
 	{Num: 12, Text: "SYSTEM SETTINGS", Code: "SYS"},
 }
 
+// allowed: drivers (MILES) get the Transportation menu with only ADD MILES
+// FOR WEEK.
+func (s *Session) allowed(code string) bool {
+	return s.user.Has(code) || (code == "TRANS" && s.user.Has("MILES"))
+}
+
 func (s *Session) allowedMenu(items []term.MenuItem) []term.MenuItem {
 	var out []term.MenuItem
 	for i, it := range items {
@@ -248,14 +254,14 @@ func (s *Session) allowedMenu(items []term.MenuItem) []term.MenuItem {
 				if next.Code == "" {
 					break
 				}
-				if s.user.Has(next.Code) {
+				if s.allowed(next.Code) {
 					out = append(out, it)
 					break
 				}
 			}
 			continue
 		}
-		if s.user.Has(it.Code) {
+		if s.allowed(it.Code) {
 			out = append(out, it)
 		}
 	}
@@ -295,6 +301,8 @@ func (s *Session) mainMenu() error {
 			err = s.frontMenu()
 		case "SYS":
 			err = s.systemMenu()
+		case "TRANS":
+			err = s.transMenu()
 		default:
 			s.ui.Message("L04I", "THAT DEPARTMENT IS NOT BUILT YET")
 		}
