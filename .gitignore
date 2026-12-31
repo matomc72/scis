@@ -1,0 +1,5 @@
+/scis
+/spool/
+scis_host_ed25519*
+*.pdf
+.env
