@@ -29,7 +29,7 @@ func (s *Session) drawSale(sale *store.Sale, c *store.Customer, title string) {
 	th := u.S.Theme()
 	sale.Totals()
 	keys := saleKeys
-	if strings.HasSuffix(title, "TENDER") {
+	if strings.HasPrefix(title, "TENDER") {
 		keys = "F3=BACK TO THE ORDER (BEFORE ANY CARD IS CHARGED)"
 	}
 	u.Begin(title, keys)
@@ -86,7 +86,7 @@ func (s *Session) newSale(kind string, c *store.Customer, job *jobCtx) error {
 	title := "CREATE NEW ORDER"
 	if job != nil {
 		sale.WONo = job.wo.No
-		title = "JOB INVOICE - " + job.wo.No
+		title = "JOB INVOICE " + job.wo.No
 		mins := job.ticket.TotalMinutes()
 		sale.Lines = append(sale.Lines, store.SaleLine{LC: "IV", ItemNo: job.wo.LaborItem, Qty: 1, Tax: "N",
 			Description: fmt.Sprintf("LABOR %s @ %s/HR (GLPI %d)", glpi.Duration(mins), term.Money(job.rate), job.ticket.ID),
@@ -332,7 +332,7 @@ func (s *Session) tender(sale *store.Sale, c *store.Customer, title string) (boo
 		if due <= 0 {
 			return true, nil
 		}
-		s.drawSale(sale, c, title+" - TENDER")
+		s.drawSale(sale, c, "TENDER")
 		th := u.S.Theme()
 		u.S.Put(18, 1, strings.Repeat(" ", 44), th.Normal)
 		u.S.Put(18, 1, fmt.Sprintf("BALANCE DUE: %s", term.Money(due)), th.Title)
@@ -536,7 +536,7 @@ func (s *Session) viewSale() error {
 
 func (s *Session) drawSaleKeepKeys(sale *store.Sale, c *store.Customer) {
 	// drawSale calls Begin; redraw then restore the read-only key line.
-	title := sale.DocNo + " (READ ONLY)"
+	title := sale.DocNo + " READ ONLY"
 	s.drawSale(sale, c, title)
 	th := s.ui.S.Theme()
 	k := "F3=EXIT  F6=REPRINT"

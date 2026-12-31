@@ -25,7 +25,7 @@ var formNames = map[string]string{
 func (s *Session) newWorkOrder(c *store.Customer) error {
 	if c == nil {
 		var err error
-		c, err = s.pickCustomer("NEW WORK ORDER - FIND CUSTOMER")
+		c, err = s.pickCustomer("NEW WO - FIND CUSTOMER")
 		if err != nil || c == nil {
 			return err
 		}
@@ -89,7 +89,7 @@ func (s *Session) findAndViewWorkOrder() error {
 		return err
 	}
 	if k.Is(term.KeyF4) {
-		c, err := s.pickCustomer("WORK ORDERS - FIND CUSTOMER")
+		c, err := s.pickCustomer("WO - FIND CUSTOMER")
 		if err != nil || c == nil {
 			return err
 		}
@@ -125,7 +125,7 @@ func (s *Session) customerWorkOrders(c *store.Customer) error {
 	if len(list) > 15 {
 		list = list[:15]
 	}
-	i, err := s.listPick("WORK ORDERS - "+trunc(c.DisplayName(), 40), fmt.Sprintf("%-13s %-2s %-30s %s", "WORK ORDER", "ST", "DEVICE", "IN"), s.woRows(list), "")
+	i, err := s.listPick("CUSTOMER WORK ORDERS", fmt.Sprintf("%-13s %-2s %-30s %s", "WORK ORDER", "ST", "DEVICE", "IN"), s.woRows(list), "")
 	if err != nil || i < 0 {
 		return err
 	}
@@ -312,8 +312,9 @@ func (s *Session) showLabor(w store.WorkOrder) error {
 		return nil
 	}
 	rate := s.laborRate(w.LaborItem)
-	u.Begin(fmt.Sprintf("LABOR - GLPI TICKET %d (%s)", t.ID, s.cfg.GLPI.Name()), "F3=EXIT")
+	u.Begin(fmt.Sprintf("LABOR - GLPI %d", t.ID), "F3=EXIT")
 	th := u.S.Theme()
+	u.S.Put(16, 1, "SOURCE: "+s.cfg.GLPI.Name(), th.Label)
 	u.S.Put(4, 1, fmt.Sprintf("%-10s %-8s %10s  %s", "DATE", "TECH", "TIME", "WORK DONE"), th.Title)
 	row := 5
 	for _, k := range t.TimedTasks() {

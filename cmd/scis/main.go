@@ -49,8 +49,9 @@ func usage() {
   serve                         run the SSH terminal server
   local -terminal ID            run one terminal on this console (development)
   migrate                       create or update the database tables
-  user add USERNAME -name "FULL NAME" -job 30-02-01 -location B999 [-domains BRANCH,LOCAL]
-           [-subsystems TRAINING] [-endorse PO]     (asks for the password)
+  user add USERNAME -first MICHAEL [-middle A] -last TOMC -job 30-02-01 -location B999
+           [-operator 1756] [-domains BRANCH,LOCAL] [-subsystems TRAINING] [-endorse PO]
+                                (asks for the password; no -operator = next free number)
   user passwd USERNAME          set a new password (also unlocks)
   user unlock USERNAME          clear an L03LO lockout
   terminal add ID -location B999 [-domain BRANCH] -key "ssh-ed25519 AAAA..."
@@ -265,21 +266,24 @@ func userCmd(ctx context.Context, args []string) error {
 	switch verb {
 	case "add":
 		fs := flag.NewFlagSet("user add", flag.ExitOnError)
-		full := fs.String("name", "", "full name")
+		first := fs.String("first", "", "first name")
+		middle := fs.String("middle", "", "middle name or initial (optional)")
+		last := fs.String("last", "", "last name")
+		opno := fs.Int("operator", 0, "operator number 1-9999 (0 = next free)")
 		job := fs.String("job", "", "job code, e.g. 30-02-01")
 		loc := fs.String("location", "", "home location, e.g. B999")
 		doms := fs.String("domains", "BRANCH", "logon domains allowed")
 		subs := fs.String("subsystems", "", "LOCAL sub-systems allowed")
 		end := fs.String("endorse", "", "profile endorsements, e.g. PO")
 		fs.Parse(args[2:])
-		if *full == "" || *job == "" || *loc == "" {
-			return errors.New("-name, -job and -location are required")
+		if *first == "" || *last == "" || *job == "" || *loc == "" {
+			return errors.New("-first, -last, -job and -location are required")
 		}
 		pw, err := newPassword()
 		if err != nil {
 			return err
 		}
-		u := store.User{Username: name, FullName: *full, JobCode: *job, HomeLocation: strings.ToUpper(*loc),
+		u := store.User{Username: name, First: *first, Middle: *middle, Last: *last, OperatorNo: *opno, JobCode: *job, HomeLocation: strings.ToUpper(*loc),
 			Domains: split(*doms), Subsystems: split(*subs), Endorsements: split(*end)}
 		if u.Subsystems == nil {
 			u.Subsystems = []string{}
@@ -291,7 +295,11 @@ func userCmd(ctx context.Context, args []string) error {
 			return err
 		}
 		st.Audit(ctx, "", "", "USER-ADD", name)
-		fmt.Println("user", name, "added")
+		added, err := st.User(ctx, name)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("user added: %s\n", added.OperatorLine())
 	case "passwd":
 		pw, err := newPassword()
 		if err != nil {

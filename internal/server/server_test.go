@@ -102,11 +102,11 @@ func (tm *term) shot(name string) {
 func startSession(t *testing.T, st *store.Store, env string) (*term, string) {
 	t.Helper()
 	ctx := context.Background()
-	if err := st.AddUser(ctx, store.User{Username: "CLERK", FullName: "TEST CLERK", JobCode: "30-02-01", HomeLocation: "B999",
+	if err := st.AddUser(ctx, store.User{Username: "CLERK", First: "TEST", Middle: "Q", Last: "CLERK", OperatorNo: 1756, JobCode: "30-02-01", HomeLocation: "B999",
 		Domains: []string{"BRANCH", "LOCAL"}, Subsystems: []string{"TRAINING"}, Endorsements: []string{}}, pw); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddUser(ctx, store.User{Username: "MGR", FullName: "TEST MANAGER", JobCode: "30-01-01", HomeLocation: "B999",
+	if err := st.AddUser(ctx, store.User{Username: "MGR", First: "TEST", Last: "MANAGER", JobCode: "30-01-01", HomeLocation: "B999",
 		Domains: []string{"BRANCH"}, Subsystems: []string{}, Endorsements: []string{"PO"}}, pw); err != nil {
 		t.Fatal(err)
 	}
@@ -171,6 +171,7 @@ func TestProdIsNavyAndRefusesTheSimulator(t *testing.T) {
 	if c := tm.scr.Cell(10, 40); c.BG != 17 {
 		t.Fatalf("PROD background should be navy 17, got %d", c.BG)
 	}
+	tm.expect("Test Manager - mgr - 1001") // next free operator number
 	// General Manager sees 5 departments numbered 1-5 with no gaps
 	tm.expect("3  WAREHOUSE FUNCTIONS")
 	tm.expect("5  ACCOUNTING DEPARTMENT")
@@ -196,6 +197,7 @@ func TestEndToEnd(t *testing.T) {
 	tm.send(cr)
 	tm.expect("MAIN MENU")
 	tm.expect("1  SALES DEPARTMENT")
+	tm.expect("Test Q. Clerk - clerk - 1756") // line 2, under S . C . I . S .
 	tm.expect("2  FRONT OFFICE")
 	if strings.Contains(scr.Dump(), "ACCOUNTING") {
 		t.Fatal("front office job code should not see ACCOUNTING")
@@ -254,7 +256,7 @@ func TestEndToEnd(t *testing.T) {
 
 	// ---- pickup: job invoice with labor + a license, paid by simulated card
 	tm.send("4"+cr, woNo+cr, "y"+cr)
-	tm.expect("JOB INVOICE - " + woNo)
+	tm.expect("JOB INVOICE " + woNo)
 	tm.expect("LABOR 1 HR 21 MIN")
 	tm.send("15" + cr)
 	tm.expect("MALWAREBYTES")
@@ -361,7 +363,7 @@ func TestEndToEnd(t *testing.T) {
 func TestLockoutAfterFiveBadPasswords(t *testing.T) {
 	st := testStore(t)
 	ctx := context.Background()
-	st.AddUser(ctx, store.User{Username: "LOCKME", FullName: "LOCK ME", JobCode: "30-02-01", HomeLocation: "B999",
+	st.AddUser(ctx, store.User{Username: "LOCKME", First: "LOCK", Last: "ME", JobCode: "30-02-01", HomeLocation: "B999",
 		Domains: []string{"BRANCH"}, Subsystems: []string{}, Endorsements: []string{}}, pw)
 	for i := 1; i <= 4; i++ {
 		if _, err := st.CheckLogon(ctx, "lockme", "nope"); err != store.ErrBadLogon {

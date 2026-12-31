@@ -15,9 +15,10 @@ This repository is the code; when the two disagree, ask the owner.
 
 | Area | What you can do |
 |---|---|
-| Screen engine | 80x24 frame (company, location, date on line 1; screen, terminal ID, user, environment on line 2; message line 22; prompt line 23; keys line 24). Numbered fields, first pass then `CHANGE WHICH LINE?`, drop-downs (arrows, number or first letter, Enter, F3), `^` goes back a field, F1 help, F3 exit, F12 save. Typing over a value replaces it; Enter keeps it. |
+| Screen engine | 80x24 frame (company, location, date on line 1; screen name, the signed-on person centered under S.C.I.S. as "Michael A. Tomc - matomc - 1756" (name with middle initial if set, logon ID, operator number), terminal ID and environment on line 2; message line 22; prompt line 23; keys line 24). Numbered fields, first pass then `CHANGE WHICH LINE?`, drop-downs (arrows, number or first letter, Enter, F3), `^` goes back a field, F1 help, F3 exit, F12 save. Typing over a value replaces it; Enter keeps it. |
 | Colors | PROD navy, TRAINING purple, TEST dark green, DEVT dark gray, EXPR dark teal. Titles yellow, labels white, input reverse video, errors white on red with a beep, warnings black on yellow, flags blinking red. Unknown environments fall back to DEVT, never PROD. |
 | SSH | Only registered terminal keys get in; each key is one terminal ID (`B100-REG01`). No passwords, forwarding, agent or SFTP at the SSH layer. Unknown keys are refused and their fingerprint logged. Needs a PTY. |
+| Users | First, optional middle and last name, and an operator number (1-9999) given with `-operator` or assigned from 1001 up. |
 | Logon | USERNAME, PASSWORD, LOGON DOMAIN drop-down (HOMEOFFICE, HUB, BRANCH, MOBILE, LOCAL; defaults to the terminal's domain). LOCAL adds a SUB-SYSTEM drop-down (TRAINING, FLDTEST, LEGACY, DRMGMTSYS, DEVLPMENT, SYSPRGM). The 5th bad password locks the account (`L03LO`). TRAINING logons turn purple. 10 minutes idle signs off. |
 | Main menu | The 2018 twelve departments, grouped like the reference screen. The job code decides which appear, and the ones shown are numbered 1, 2, 3... with no gaps. |
 | Customers | Create consumer (`C-01-#########`) or business (`B-01-#########-00-0000`) accounts with random numbers; search by account, phone, `LAST,FIRST` or business; view, change and save; 2018 flags shown (alarm flags blink). |
@@ -62,7 +63,8 @@ export SCIS_DSN='postgres://scis:pick-a-password@localhost/scis_devt'
 ./scis migrate
 
 # 3. a user (asks for a 12+ character password)
-./scis user add MATOMC -name "MICHAEL TOMC" -job 10-01-06 -location B999 \
+./scis user add MATOMC -first MICHAEL -middle A -last TOMC -operator 1756 \
+    -job 10-01-06 -location B999 \
     -domains HOMEOFFICE,BRANCH,LOCAL -subsystems TRAINING,DEVLPMENT -endorse PO
 
 # 4. a terminal: the device's own SSH public key

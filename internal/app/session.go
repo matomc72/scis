@@ -93,6 +93,7 @@ func (s *Session) reset() {
 	s.user = store.User{}
 	s.env = s.cfg.Env
 	s.ui.F.User = ""
+	s.ui.F.Operator = ""
 	s.ui.F.Env = s.cfg.Env
 	s.ui.S.SetTheme(term.ThemeFor(s.cfg.Env))
 }
@@ -198,6 +199,7 @@ func (s *Session) logon() (bool, error) {
 			}
 			s.reader = pay.Simulator{Env: s.env}
 			u.F.User = usr.Username
+			u.F.Operator = usr.OperatorLine()
 			u.F.Env = s.env
 			u.S.SetTheme(term.ThemeFor(s.env))
 			s.audit("LOGON", strings.TrimSpace(domain+" "+sub))
@@ -267,7 +269,7 @@ func (s *Session) mainMenu() error {
 	items := s.allowedMenu(mainMenu)
 	for {
 		m := &term.Menu{UI: s.ui, Title: "MAIN MENU", Keys: "F1=HELP  F3=LOGOFF",
-			Items: items, Note: s.user.FullName + " - " + s.user.JobTitle}
+			Items: items, Note: s.user.JobCode + " " + s.user.JobTitle}
 		code, err := m.Run()
 		if err != nil {
 			return err

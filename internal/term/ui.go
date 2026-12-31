@@ -12,6 +12,7 @@ type Frame struct {
 	Location string // e.g. B100
 	Terminal string // e.g. B100-REG01
 	User     string // e.g. MATOMC (blank before logon)
+	Operator string // line 2 center after logon: "Michael A. Tomc - matomc - 1756"
 	Env      string // PROD, TRAINING, TEST, DEVT, EXPR
 	Pinned   string // e.g. PINNED UNTIL 03/30/27 (optional)
 }
@@ -44,9 +45,30 @@ func (u *UI) Begin(screenName, keys string) {
 	u.S.Put(RowTitle, 1, left, t.Title)
 	u.S.Put(RowTitle, (Cols-len(center))/2+1, center, t.Title)
 	u.S.Put(RowTitle, Cols-len(right)+1, right, t.Title)
-	u.S.Put(RowHeader, 1, strings.ToUpper(screenName), t.Title)
-	hdr := strings.TrimSpace(fmt.Sprintf("%s   %s  %s", u.F.Terminal, u.F.User, t.Env))
-	u.S.Put(RowHeader, Cols-len(hdr)+1, hdr, t.Label)
+	// Line 2: screen name left, the signed-on person centered under
+	// "S . C . I . S .", terminal and environment right.
+	hdr := strings.TrimSpace(fmt.Sprintf("%s  %s", u.F.Terminal, t.Env))
+	rightStart := Cols - len(hdr) + 1
+	title := strings.ToUpper(screenName)
+	if op := u.F.Operator; op != "" {
+		l := len([]rune(op))
+		start := (Cols-l)/2 + 1
+		if start < len(title)+3 {
+			start = len(title) + 3
+		}
+		if start+l > rightStart-1 {
+			start = rightStart - 1 - l
+		}
+		if start < 1 {
+			start = 1
+		}
+		if len(title) > start-2 {
+			title = title[:max(start-2, 0)]
+		}
+		u.S.Put(RowHeader, start, op, t.Label)
+	}
+	u.S.Put(RowHeader, 1, title, t.Title)
+	u.S.Put(RowHeader, rightStart, hdr, t.Label)
 	if u.F.Pinned != "" {
 		u.S.Put(RowHeader, 30, u.F.Pinned, t.Warning)
 	}
