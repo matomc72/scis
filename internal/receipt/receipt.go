@@ -70,14 +70,13 @@ func letterhead(company string, l store.Location, manager, title string) []strin
 		mgr = "NOT ASSIGNED"
 	}
 	addr := strings.TrimLeft(strings.TrimSpace(fmt.Sprintf("%s, %s, %s %s", l.Address1, l.City, l.State, l.Zip)), ", ")
-	return []string{
+	return append([]string{
 		rule('='),
-		lr(strings.ToUpper(company), title),
+		boldMark + strings.ToUpper(company),
 		fmt.Sprintf("%s MANAGER: %s", kindWord(l.Kind), mgr),
 		fmt.Sprintf("%s: %s - PHONE: %s", kindWord(l.Kind), locNumber(l), phone(l.Phone)),
 		addr,
-		rule('='),
-	}
+	}, titleBand(title)...)
 }
 
 // Lines for the item table: 79 columns.

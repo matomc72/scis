@@ -133,3 +133,19 @@ func TestGenericAccountNotOnPaper(t *testing.T) {
 		}
 	}
 }
+
+func TestTitleBandStandsOut(t *testing.T) {
+	pages := Text(sample())
+	found := false
+	for i, l := range pages[0].Lines {
+		if strings.TrimSpace(l) == "JOB INVOICE" {
+			found = true
+			if !pages[0].Big[i] || pages[0].Lines[i+1] != "" || !pages[0].Bold[i-1] || !pages[0].Bold[i+2] {
+				t.Errorf("title line %d is not a double-size band: %q", i+1, l)
+			}
+		}
+	}
+	if !found {
+		t.Error("job invoice has no title band")
+	}
+}

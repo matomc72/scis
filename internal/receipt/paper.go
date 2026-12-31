@@ -26,12 +26,41 @@ const (
 //go:embed fonts/IBMPlexMono-Regular.ttf
 var plexMono []byte
 
+//go:embed fonts/IBMPlexMono-Bold.ttf
+var plexMonoBold []byte
+
+// boldMark at the start of a body line prints that line in bold. It is
+// stripped before printing, so the text itself stays plain ASCII.
+const boldMark = "\x01"
+
+// bigMark prints a line at double size (bold, 22 pt) across that line and
+// the blank line after it. Used only for the document title.
+const bigMark = "\x02"
+
+// titleBand is the document title under the letterhead, printed double
+// size and bold between two bold rules, so a receipt, an invoice and each
+// form can be told apart at a glance. Still plain ASCII text:
+//
+//	################################################################################
+//	                         SERVICE AUTHORIZATION          (double size)
+//
+//	################################################################################
+func titleBand(title string) []string {
+	t := strings.ToUpper(title)
+	if len(t) > PageCols/2-2 {
+		t = t[:PageCols/2-2]
+	}
+	return []string{boldMark + rule('#'), bigMark + center(t), "", boldMark + rule('#'), ""}
+}
+
 const fontName = "IBMPlexMono"
 
 // Page is one sheet of text lines. Barcode, if set, prints as bars above
 // the line BarcodeLine (0-based) with its human-readable text on that line.
 type Page struct {
 	Lines       []string
+	Bold        []bool // per line; nil = all regular
+	Big         []bool // per line: double size over this line and the next
 	Barcode     string
 	BarcodeLine int
 }
@@ -146,7 +175,15 @@ func wrap(s string, w int) []string {
 // paginate splits body lines into pages with a footer on line 60.
 func paginate(lines []string, footer func(page, of int) string) []Page {
 	const body = PageLines - 2 // a blank line and the footer
+	bold := make([]bool, len(lines))
+	big := make([]bool, len(lines))
 	for i := range lines {
+		if strings.HasPrefix(lines[i], boldMark) {
+			bold[i], lines[i] = true, lines[i][len(boldMark):]
+		}
+		if strings.HasPrefix(lines[i], bigMark) {
+			big[i], lines[i] = true, lines[i][len(bigMark):]
+		}
 		lines[i] = fit(lines[i])
 	}
 	var pages []Page
@@ -155,13 +192,16 @@ func paginate(lines []string, footer func(page, of int) string) []Page {
 		if n > body {
 			n = body
 		}
-		pages = append(pages, Page{Lines: append([]string(nil), lines[:n]...)})
-		lines = lines[n:]
+		pages = append(pages, Page{Lines: append([]string(nil), lines[:n]...), Bold: append([]bool(nil), bold[:n]...),
+			Big: append([]bool(nil), big[:n]...)})
+		lines, bold, big = lines[n:], bold[n:], big[n:]
 	}
 	for i := range pages {
 		for len(pages[i].Lines) < PageLines-1 {
 			pages[i].Lines = append(pages[i].Lines, "")
+			pages[i].Bold = append(pages[i].Bold, false)
 		}
+		pages[i].Bold = append(pages[i].Bold, false)
 		pages[i].Lines = append(pages[i].Lines, center(footer(i+1, len(pages))))
 	}
 	return pages
@@ -185,17 +225,29 @@ func WritePDF(w io.Writer, pages []Page) error {
 	pdf.SetFillColor(0, 0, 0)
 	pdf.SetCompression(true)
 	pdf.AddUTF8FontFromBytes(fontName, "", plexMono)
+	pdf.AddUTF8FontFromBytes(fontName, "B", plexMonoBold)
 	if err := pdf.Error(); err != nil {
 		return err
 	}
 	for _, p := range pages {
 		pdf.AddPage()
-		pdf.SetFont(fontName, "", pt)
 		for i, l := range p.Lines {
 			l = fit(l)
 			if l == "" {
 				continue
 			}
+			if i < len(p.Big) && p.Big[i] {
+				t := strings.TrimSpace(l)
+				pdf.SetFont(fontName, "B", 2*pt)
+				x := leftX + (PageCols*charW-float64(len(t))*2*charW)/2
+				pdf.Text(x, topY+float64(i+2)*lineH-4, t)
+				continue
+			}
+			style := ""
+			if i < len(p.Bold) && p.Bold[i] {
+				style = "B"
+			}
+			pdf.SetFont(fontName, style, pt)
 			pdf.Text(leftX, topY+float64(i+1)*lineH-2, l)
 		}
 		if p.Barcode != "" {
