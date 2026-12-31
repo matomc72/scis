@@ -460,14 +460,22 @@ func (s *Session) finishSale(sale *store.Sale, c *store.Customer, job *jobCtx) e
 // printDoc writes the 8.5x11 PDF. Until printers are wired it goes to the
 // spool folder; the terminal's printer name is recorded for later.
 func (s *Session) printDoc(sale store.Sale, c *store.Customer, job *jobCtx) (string, error) {
-	d := receipt.Doc{Company: s.cfg.Company, Location: s.loc, Customer: c, Sale: sale}
+	// a reprint at another branch still shows the selling location (address,
+	// manager, clock)
+	loc := s.loc
+	if sale.Location != "" && sale.Location != loc.Code {
+		if l, err := s.cfg.Store.Location(s.ctx, sale.Location); err == nil {
+			loc = l
+		}
+	}
+	d := receipt.Doc{Company: s.cfg.Company, Location: loc, Customer: c, Sale: sale}
 	// the operator who rang it up, even when someone else reprints it
 	if rang, err := s.cfg.Store.User(s.ctx, sale.User); err == nil {
 		d.Operator = rang.OperatorNo
 	} else {
 		s.cfg.Log.Printf("operator for %s: %v", sale.DocNo, err)
 	}
-	if mgr, err := s.cfg.Store.ManagerName(s.ctx, s.loc); err == nil {
+	if mgr, err := s.cfg.Store.ManagerName(s.ctx, loc); err == nil {
 		d.Manager = mgr
 	} else {
 		s.cfg.Log.Printf("manager name: %v", err)
@@ -513,7 +521,7 @@ func (s *Session) viewSale() error {
 	}
 	for {
 		s.drawSaleKeepKeys(&sale, c)
-		u.Message("MD03I", fmt.Sprintf("%s %s %s BY %s", sale.CreatedAt.Local().Format("01/02/06 15:04"), sale.Location, sale.Terminal, sale.User))
+		u.Message("MD03I", fmt.Sprintf("%s %s %s BY %s", s.local(sale.CreatedAt).Format("01/02/06 15:04"), sale.Location, sale.Terminal, sale.User))
 		k, err := u.Pause("F6 REPRINTS, F3 OR ENTER RETURNS")
 		if err != nil {
 			return err

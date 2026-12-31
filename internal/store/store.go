@@ -120,19 +120,33 @@ func isUnique(err error) bool {
 
 type Location struct {
 	Code, Kind, Name, Address1, City, State, Zip, Phone, Manager string
+	TimeZone                                                     string // IANA name
 	TaxRateBP                                                    int
 	IsTest                                                       bool
 }
 
 func (s *Store) Location(ctx context.Context, code string) (Location, error) {
 	var l Location
-	err := s.DB.QueryRow(ctx, `SELECT code, kind, name, address1, city, state, zip, phone, manager, tax_rate_bp, is_test
-		FROM locations WHERE code=$1`, code).Scan(&l.Code, &l.Kind, &l.Name, &l.Address1, &l.City, &l.State, &l.Zip,
-		&l.Phone, &l.Manager, &l.TaxRateBP, &l.IsTest)
+	err := s.DB.QueryRow(ctx, `SELECT code, kind, name, address1, city, state, zip, phone, manager, tax_rate_bp, is_test,
+		time_zone FROM locations WHERE code=$1`, code).Scan(&l.Code, &l.Kind, &l.Name, &l.Address1, &l.City, &l.State, &l.Zip,
+		&l.Phone, &l.Manager, &l.TaxRateBP, &l.IsTest, &l.TimeZone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return l, ErrNotFound
 	}
 	return l, err
+}
+
+// Zone returns the location's time zone. A bad or missing name falls back to
+// America/New_York (where the company starts) rather than the server clock.
+func (l Location) Zone() *time.Location {
+	if z, err := time.LoadLocation(l.TimeZone); err == nil && l.TimeZone != "" {
+		return z
+	}
+	z, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		return time.UTC
+	}
+	return z
 }
 
 // ManagerName is who prints as the location's manager: the location's own

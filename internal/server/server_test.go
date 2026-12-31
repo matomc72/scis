@@ -172,6 +172,13 @@ func TestProdIsNavyAndRefusesTheSimulator(t *testing.T) {
 		t.Fatalf("PROD background should be navy 17, got %d", c.BG)
 	}
 	tm.expect("Test Manager - mgr - 1001") // next free operator number
+	// line 1 shows the branch's own clock (Eastern), not the server's
+	ny, _ := time.LoadLocation("America/New_York")
+	line1 := tm.scr.Text(1)
+	before, after := time.Now().Add(-time.Minute).In(ny), time.Now().Add(time.Minute).In(ny)
+	if !strings.Contains(line1, before.Format("01/02/06  15:")) && !strings.Contains(line1, after.Format("01/02/06  15:")) {
+		t.Fatalf("line 1 should show Eastern time, got %q", line1)
+	}
 	// General Manager sees 5 departments numbered 1-5 with no gaps
 	tm.expect("3  WAREHOUSE FUNCTIONS")
 	tm.expect("5  ACCOUNTING DEPARTMENT")

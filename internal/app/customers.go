@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/matomc72/scis/internal/store"
 	"github.com/matomc72/scis/internal/term"
@@ -45,13 +46,13 @@ func checkEmail(v string) *term.Err {
 	return nil
 }
 
-func customerFields(c *store.Customer, isNew bool) []*term.Field {
+func customerFields(c *store.Customer, isNew bool, zone *time.Location) []*term.Field {
 	isB := func(f *term.Form) bool { return f.Get("ACCOUNT TYPE") != "B" }
 	fs := []*term.Field{}
 	if !isNew {
 		fs = append(fs,
 			&term.Field{Label: "ACCOUNT NUMBER", Value: c.Account, ReadOnly: true},
-			&term.Field{Label: "DATE CREATED", Value: c.CreatedAt.Local().Format("01/02/06"), ReadOnly: true},
+			&term.Field{Label: "DATE CREATED", Value: c.CreatedAt.In(zone).Format("01/02/06"), ReadOnly: true},
 		)
 	}
 	fs = append(fs,
@@ -104,7 +105,7 @@ func fillCustomer(f *term.Form, c *store.Customer) {
 func (s *Session) createCustomer() (*store.Customer, error) {
 	c := &store.Customer{Kind: "", State: "OH", City: strings.ToUpper(s.loc.City)}
 	f := &term.Form{UI: s.ui, Title: "CREATE CUSTOMER ACCOUNT", Keys: "F1=HELP  F3=EXIT  F12=SAVE  ^=BACK",
-		Fields: customerFields(c, true), NewRecord: true}
+		Fields: customerFields(c, true, s.loc.Zone()), NewRecord: true}
 	res, _, err := f.Run()
 	if err != nil || res != term.Accepted {
 		return nil, err
@@ -195,7 +196,7 @@ func (s *Session) viewCustomer(account string) error {
 		}
 		f := &term.Form{UI: s.ui, Title: "CUSTOMER ACCOUNT",
 			Keys:   "F1=HELP F3=EXIT F7=WORK ORDERS F8=NEW WORK ORDER F9=NEW SALE F12=SAVE",
-			Fields: customerFields(&c, false)}
+			Fields: customerFields(&c, false, s.loc.Zone())}
 		f.Extra = func(f *term.Form) {
 			t := s.ui.S.Theme()
 			if len(c.Flags) == 0 {

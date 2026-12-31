@@ -104,7 +104,7 @@ func (s *Stub) Ticket(ctx context.Context, id int64) (Ticket, error) {
 	if id <= 0 {
 		return Ticket{}, fmt.Errorf("ticket %d not found", id)
 	}
-	base := time.Date(2026, 12, 30, 9, 0, 0, 0, time.Local)
+	base := time.Date(2026, 12, 30, 14, 0, 0, 0, time.UTC) // 9:00 AM Eastern
 	t := Ticket{ID: id, Title: fmt.Sprintf("STUB TICKET %d", id), Status: "SOLVED"}
 	if id%10 >= 7 {
 		t.Status = "ASSIGNED"

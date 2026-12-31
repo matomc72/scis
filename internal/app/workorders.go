@@ -107,7 +107,7 @@ func (s *Session) findAndViewWorkOrder() error {
 func (s *Session) woRows(list []store.WorkOrder) []string {
 	rows := make([]string, 0, len(list))
 	for _, w := range list {
-		rows = append(rows, fmt.Sprintf("%-13s %-2s %-30s %s", w.No, w.Status, trunc(w.Device, 30), w.CreatedAt.Local().Format("01/02/06")))
+		rows = append(rows, fmt.Sprintf("%-13s %-2s %-30s %s", w.No, w.Status, trunc(w.Device, 30), s.local(w.CreatedAt).Format("01/02/06")))
 	}
 	return rows
 }
@@ -181,7 +181,7 @@ func (s *Session) viewWorkOrder(no string) error {
 				{Label: "CUSTOMER", Value: w.Account + " " + c.DisplayName(), ReadOnly: true},
 				{Label: "GLPI TICKET #", Value: fmt.Sprint(w.GLPITicket), ReadOnly: true},
 				{Label: "STATUS", Value: w.Status + " " + store.WOStatusText(w.Status), ReadOnly: true},
-				{Label: "CHECKED IN", Value: w.CreatedAt.Local().Format("01/02/06 15:04") + " BY " + w.CreatedBy, ReadOnly: true},
+				{Label: "CHECKED IN", Value: s.local(w.CreatedAt).Format("01/02/06 15:04") + " BY " + w.CreatedBy, ReadOnly: true},
 				{Label: "DEVICE", Width: 40, Required: true, Value: w.Device, ReadOnly: closed},
 				{Label: "SERIAL NUMBER", Width: 25, Value: w.Serial, ReadOnly: closed},
 				{Label: "PROBLEM", Width: 55, Required: true, Value: w.Problem, ReadOnly: closed},
@@ -321,7 +321,7 @@ func (s *Session) showLabor(w store.WorkOrder) error {
 		if row > 15 {
 			break
 		}
-		u.S.Put(row, 1, fmt.Sprintf("%-10s %-8s %10s  %s", k.Date.Format("01/02/06"), trunc(k.Tech, 8),
+		u.S.Put(row, 1, fmt.Sprintf("%-10s %-8s %10s  %s", s.local(k.Date).Format("01/02/06"), trunc(k.Tech, 8),
 			glpi.Duration(k.Minutes), trunc(strings.ToUpper(k.Content), 46)), th.Value)
 		row++
 	}
@@ -356,7 +356,7 @@ func (s *Session) showHistory(w store.WorkOrder) error {
 	}
 	for i, e := range entries[start:] {
 		move := or(e.From, "--") + ">" + e.To
-		u.S.Put(5+i, 1, fmt.Sprintf("%-14s %-7s %-10s %-11s %s", e.At.Local().Format("01/02/06 15:04"), move,
+		u.S.Put(5+i, 1, fmt.Sprintf("%-14s %-7s %-10s %-11s %s", s.local(e.At).Format("01/02/06 15:04"), move,
 			trunc(e.User, 10), trunc(e.Terminal, 11), trunc(e.Note, 33)), th.Value)
 	}
 	_, err = u.Pause("PRESS ENTER TO RETURN")

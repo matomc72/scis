@@ -10,6 +10,8 @@
   message codes go in `docs/CODES.md`.
 - Money is integer cents. GLPI labor is exact minutes, never rounded; only
   the final money is rounded to the cent.
+- Store times in UTC; show and group them (screens, receipts, business day,
+  nightly process) in the location's own time zone, never the server's.
 - Finished sales are never edited; returns and corrections are new linked
   records.
 - Card processing stays simulated until the owner says otherwise, and the

@@ -26,6 +26,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	_ "time/tzdata" // time zones work even on a server without tzdata
 
 	"github.com/gliderlabs/ssh"
 	"github.com/matomc72/scis/internal/app"

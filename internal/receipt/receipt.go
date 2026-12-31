@@ -116,10 +116,13 @@ func header(pdf *fpdf.Fpdf, d Doc) {
 	pdf.CellFormat(0, 13, d.Sale.DocNo, "", 1, "R", false, 0, "")
 	pdf.CellFormat(260, 13, name, "", 0, "L", false, 0, "")
 	pdf.CellFormat(0, 13, fmt.Sprintf("OPERATOR: %04d", d.Operator), "", 1, "R", false, 0, "")
-	t := d.Sale.CreatedAt.Local()
+	// the location's own clock, not the server's
+	zone := d.Location.Zone()
+	t := d.Sale.CreatedAt
 	if t.IsZero() {
 		t = time.Now()
 	}
+	t = t.In(zone)
 	// 2018 transaction line: date | time | location | terminal | operator
 	pdf.CellFormat(0, 13, fmt.Sprintf("%s | %s | %s | %s | %04d", t.Format("01/02/2006"), t.Format("15:04"),
 		d.Sale.Location, d.Sale.Terminal, d.Operator), "", 1, "L", false, 0, "")
@@ -210,9 +213,10 @@ func transactionBody(pdf *fpdf.Fpdf, d Doc) { lines(pdf, d) }
 func invoiceBody(pdf *fpdf.Fpdf, d Doc) {
 	pdf.SetFont("Helvetica", "B", 8)
 	heads := []string{"--ENTRY DATE--", "--TERMS--", "--WORK ORDER--", "--GLPI TICKET--"}
-	vals := []string{d.Sale.CreatedAt.Local().Format("01/02/2006"), "PAID AT PICKUP", "", ""}
+	zone := d.Location.Zone()
+	vals := []string{d.Sale.CreatedAt.In(zone).Format("01/02/2006"), "PAID AT PICKUP", "", ""}
 	if d.WorkOrder != nil {
-		vals[0] = d.WorkOrder.CreatedAt.Local().Format("01/02/2006")
+		vals[0] = d.WorkOrder.CreatedAt.In(zone).Format("01/02/2006")
 		vals[2] = d.WorkOrder.No
 		vals[3] = fmt.Sprint(d.WorkOrder.GLPITicket)
 	}
@@ -323,7 +327,7 @@ func workLog(pdf *fpdf.Fpdf, d Doc) {
 	pdf.SetFont("Courier", "", 9)
 	for _, k := range t.TimedTasks() {
 		y := pdf.GetY()
-		pdf.CellFormat(70, 13, k.Date.Format("01/02/2006"), "", 0, "L", false, 0, "")
+		pdf.CellFormat(70, 13, k.Date.In(d.Location.Zone()).Format("01/02/2006"), "", 0, "L", false, 0, "")
 		pdf.CellFormat(60, 13, k.Tech, "", 0, "L", false, 0, "")
 		pdf.CellFormat(70, 13, glpi.Duration(k.Minutes), "", 0, "R", false, 0, "")
 		pdf.SetXY(240, y)

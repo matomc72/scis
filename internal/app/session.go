@@ -57,6 +57,9 @@ func Run(ctx context.Context, cfg Config, t store.Terminal, in io.Reader, out io
 	kb := term.NewKeyboard(in)
 	kb.Idle = cfg.Idle
 	ui := term.NewUI(scr, kb, term.Frame{Company: cfg.Company, Location: t.Location, Terminal: t.ID, Env: cfg.Env})
+	// line 1 shows the location's own date and time, not the server's
+	zone := loc.Zone()
+	ui.Now = func() time.Time { return time.Now().In(zone) }
 	s := &Session{cfg: cfg, ctx: ctx, ui: ui, term: t, loc: loc, env: cfg.Env}
 	defer scr.Reset()
 	for {
@@ -81,6 +84,9 @@ func Run(ctx context.Context, cfg Config, t store.Terminal, in io.Reader, out io
 		s.reset()
 	}
 }
+
+// local shows a stored time on this location's clock.
+func (s *Session) local(t time.Time) time.Time { return t.In(s.loc.Zone()) }
 
 func quiet(err error) error {
 	if errors.Is(err, term.ErrClosed) || errors.Is(err, term.ErrIdle) || errors.Is(err, io.EOF) {
