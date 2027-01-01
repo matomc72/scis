@@ -275,11 +275,17 @@ func (s *Session) askLine(sale *store.Sale) (int, error) {
 // keyTurn is the 2018 2-key turn (M05K2): a second person with the needed
 // endorsement signs in to approve. Returns the approver.
 func (s *Session) keyTurn(endorsement, why string) (string, error) {
-	u := s.ui
 	if s.user.Endorsed(endorsement) {
 		s.audit("ENDORSED", s.user.Username+" "+endorsement+" "+why)
 		return s.user.Username, nil
 	}
+	return s.twoKeyTurn(endorsement, why)
+}
+
+// twoKeyTurn asks someone else who has the endorsement to type their
+// username and password on this terminal.
+func (s *Session) twoKeyTurn(endorsement, why string) (string, error) {
+	u := s.ui
 	u.Message("M05K2", "2-KEY TURN: "+why)
 	name, k, err := u.Prompt("APPROVER USERNAME:", 12, term.KindUpper)
 	if err != nil || k.Is(term.KeyF3) || name == "" {

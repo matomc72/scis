@@ -34,6 +34,7 @@ Descriptions" document are kept as written; the rest are new series.
 | S | Sales | S01E no items, S02E labor line is from GLPI, S03E document not found |
 | P | Payments | P00I approved, P01E simulator refused in PROD, P02E/P03E declined, P04W cancelled, P05E timeout, P06E offline, P07W partial, P08W card charged, finish the sale, P09E/P10E over balance |
 | D | Devices | D01I cash drawer open |
+| E | Education programs (EAP/PDAP) | E01E no active employee with that logon ID, E02E already has an active EAP account, E03E no active EAP account, E04E a transcript for that semester is already in, E05E not eligible (good standing, transcript, certificate copy or receipt missing), E06E class entry (at least one, credits 1-12, up to 10), E07E approver can't be the employee or the person who entered it, E08E claim not found / no longer waiting for approval, E09I saved, E10E school year format, E11E certification not on the approved list / fee needed, E12W no claims |
 | T | Transportation (fleet) | T01E vehicle not found / none at this location / none assigned to you, T02E miles lower than the last reading, T03E service code needs a description (MJRW MIRR PANT LGHT), T04E vehicle already on the fleet, T05W over 3,000 miles in a week (confirm), T07E outside shop needs shop name and reason, T08E assigned-to needs an active logon ID, T09I saved, T10E vehicle ID format, T11E VIN is 17 characters |
 
 The 2018 fleet service-log codes (ISRV, MLEU, RMAN, BRKF, BRKR, BRKA, FLTR,
