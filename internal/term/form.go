@@ -339,6 +339,14 @@ func (f *Form) edit(i int) (Key, error) {
 				}
 				return k, nil
 			}
+			if fl.Check != nil && code != "" {
+				// a choice can change what other fields offer (PDAP issuer
+				// -> certification list) or be refused
+				if e := fl.Check(code); e != nil {
+					u.Message(e.Code, e.Text)
+					continue
+				}
+			}
 			fl.Value = code
 			u.ClearMessage()
 			return k, nil

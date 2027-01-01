@@ -17,7 +17,7 @@ import (
 	"github.com/matomc72/scis/internal/term"
 )
 
-const Version = "0.2.0"
+const Version = "0.3.0"
 
 type Config struct {
 	Company  string // STRATFORD TECHNOLOGY
@@ -303,6 +303,8 @@ func (s *Session) mainMenu() error {
 			err = s.systemMenu()
 		case "TRANS":
 			err = s.transMenu()
+		case "HR":
+			err = s.hrMenu()
 		default:
 			s.ui.Message("L04I", "THAT DEPARTMENT IS NOT BUILT YET")
 		}

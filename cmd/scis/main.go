@@ -65,6 +65,14 @@ func usage() {
   fleet plan [-oil-miles 5000] [-oil-months 6] [-warn-miles 500] [-warn-days 14]
              [-big-warn-miles 1000] [-tag-warn-days 30]
                                 show or change the fleet-wide maintenance plan
+  eap plan [-ft-grades 100,75,50,25,0] [-pt-grades 75,50,25,10,0]
+           [-ft-gpa 1000,750,500,250] [-pt-gpa 750,500,250,100]
+           [-ft-books 50] [-pt-books 25] [-tax-free-cap 5250]
+                                show or change the EAP award plan (dollars)
+  eap export -out FILE.csv      send every approved EAP/PDAP claim to payroll
+                                (marks them EXPORTED; FILE must not exist yet)
+  eap cert list|add|retire [-issuer COMPTIA -name "SECURITY+"]
+                                the PDAP approved certification list
 `)
 	os.Exit(2)
 }
@@ -92,6 +100,8 @@ func main() {
 		err = locationCmd(ctx, os.Args[2:])
 	case "fleet":
 		err = fleetCmd(ctx, os.Args[2:])
+	case "eap":
+		err = eapCmd(ctx, os.Args[2:])
 	default:
 		usage()
 	}
